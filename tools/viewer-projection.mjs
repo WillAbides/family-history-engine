@@ -22,15 +22,6 @@ export function buildViewerProjection(root) {
   const recordsManifest = readEvidence("records-manifest.json");
   const sourceRegistry = readEvidence("viewer-sources.json");
   const sourceInventory = readEvidence("source-atoms.json");
-  const blobInventory = readEvidence("viewer-blob-inventory.json");
-  // The shape of each exhibit image comes from its published thumbnail, so the page
-  // can lay it out before the picture arrives.
-  const deliveryByRecordId = new Map((blobInventory.records || []).map((item) => [item.id, item]));
-  for (const exhibit of familyData.exhibits || []) {
-    const variant = deliveryByRecordId.get(exhibit.image?.recordId)?.thumbnail
-      || deliveryByRecordId.get(exhibit.image?.recordId)?.preview;
-    if (variant?.width > 0 && variant?.height > 0) exhibit.image.aspect = Math.round((variant.width / variant.height) * 1000) / 1000;
-  }
   const { familyRecords } = projectViewerRecords(
     recordsManifest,
     sourceRegistry,

@@ -4,9 +4,9 @@ Upgrade a tree to a tagged version with `npm run tree:upgrade -- --ref v<version
 
 ## Unreleased
 
+- Approved records no longer go to Vercel Blob. `records:publish:*` checks a record's archived original against the manifest and marks it published, and the next static site build includes it. Also gone: `records:upload:familysearch`, `records:publish:variants`, `records:unpublish:withheld`, `records:audit:blob`, `records:audit:blob:record`, `records:audit:blob:full`, the acquisition session's Vercel checks and `--skip-remote-audit`, and the `@vercel/blob` dependency.
 - Trees no longer export or release the public engine. Research and deployment no longer depend on model evaluations, Codex performance diagnostics, worktree reports, or Windows game monitoring, viewer benchmarks and Desktop mirroring.
-- The hosted, passphrase-gated viewer (Next.js on Vercel) is gone. Share the viewer as a static site (`npm run site:static`). Also gone: `site:stage`, `site:build`, `site:dev`, `site:dev:local`, `deploy:status`, `auth:hash`, `tree:branding`, `deploy:main --wait` and the `next`, `react`, `react-dom` and `jose` dependencies. Approved records still go to Vercel Blob.
-- Upgrading removes `app/`, `middleware.js`, `next.config.mjs` and `vercel.json` from a tree. Delete `lib/viewer-branding.js` and any `.next/`, `.viewer-server/` or `public/tree/` folders yourself.
+- The hosted, passphrase-gated viewer (Next.js on Vercel) is gone. Share the viewer as a static site (`npm run site:static`). Also gone: `site:stage`, `site:build`, `site:dev`, `site:dev:local`, `deploy:status`, `auth:hash`, `tree:branding`, `deploy:main --wait` and the `next`, `react`, `react-dom` and `jose` dependencies.
 
 ## 0.3.3 — 2026-11-20
 

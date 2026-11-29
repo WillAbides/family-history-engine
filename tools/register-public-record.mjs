@@ -55,7 +55,7 @@ target.length = contents.length;
 target.viewerPublishState = alreadyPublished
   ? "published"
   : target.desiredArtifact?.publishEligible === true
-    ? "pending-upload"
+    ? "pending-publication"
     : "withheld-control";
 source.scope = "preserved-record";
 source.recordId = targetId;

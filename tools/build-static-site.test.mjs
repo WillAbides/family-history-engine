@@ -53,9 +53,10 @@ test("records are written beside the site with relative URLs, derivatives and re
     { id: "parish-register", kind: "citation", title: "Parish register" }
   ];
 
-  const count = await writeStaticRecords({ siteDir: dir, archiveRoot: archive, records, recordsManifest: manifest, viewerReadings: { "census-1881": reading } });
+  const { count, thumbnailAspects } = await writeStaticRecords({ siteDir: dir, archiveRoot: archive, records, recordsManifest: manifest, viewerReadings: { "census-1881": reading } });
 
   assert.equal(count, 2);
+  assert.equal(thumbnailAspects.get("census-1881"), 3);
   const [census, unread, citation] = records;
   assert.match(census.fileUrl, /^records\/census-1881\/census-1881\.png\?/);
   assert.deepEqual(siteFile(dir, census.fileUrl), png);

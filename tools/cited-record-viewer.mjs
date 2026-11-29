@@ -4,7 +4,7 @@
 // person links are visually verified, and an established conclusion cites it
 // as direct or indirect evidence. Earlier acquisition passes registered many
 // such originals as withheld controls by default and never revisited them; this
-// module finds those gaps and promotes them to the normal pending-upload state.
+// module finds those gaps and promotes them to the normal pending-publication state.
 //
 // Only an explicit user decision recorded as `viewerExclusion` on the canonical
 // acquisition target keeps a qualifying record out of the viewer.
@@ -53,7 +53,7 @@ export function citedRecordViewerGaps({ manifest, sourcesById, targetsById, targ
     if (!source?.personLinksVerifiedAt || !Array.isArray(source.personLinks)) continue;
     const promoted = source.viewerPolicy === "approved-private"
       && target?.desiredArtifact?.publishEligible === true
-      && ["pending-upload", "published"].includes(target?.viewerPublishState);
+      && ["pending-publication", "published"].includes(target?.viewerPublishState);
     if (promoted) continue;
     gaps.push({
       id: record.id,
@@ -73,7 +73,7 @@ export function promoteTarget(target, viewer, sourceId) {
   if ("publishEligible" in next) next.publishEligible = true;
   if (next.evidenceRole === "candidate-control") next.evidenceRole = "direct-or-supporting";
   delete next.withholdReason;
-  if (next.viewerPublishState !== "published") next.viewerPublishState = "pending-upload";
+  if (next.viewerPublishState !== "published") next.viewerPublishState = "pending-publication";
   const presentation = structuredClone(viewer || next.viewer);
   if (!presentation?.titleMode || !Array.isArray(presentation.titlePrincipals)
       || presentation.titlePrincipals.some((principal) => !principal || typeof principal !== "object")) {

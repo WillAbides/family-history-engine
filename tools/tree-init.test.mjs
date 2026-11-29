@@ -15,7 +15,6 @@ test("the empty store names the roots and starts every registry empty", () => {
   const store = emptyStore({ title: "Smith Family", rootPersonIds: ["ann-smith"] });
   assert.deepEqual(store["evidence/research/tree-presentation.json"].visualTree.directLineRoots, ["ann-smith"]);
   assert.deepEqual(store["evidence/records-manifest.json"].records, []);
-  assert.deepEqual(store["evidence/viewer-blob-inventory.json"].records, []);
   assert.deepEqual(store["evidence/extraction/campaigns/source-reread.json"].records, []);
   assert.ok(Object.keys(store).some((file) => file === "evidence/proof/people/.gitkeep"));
 });

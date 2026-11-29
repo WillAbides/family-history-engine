@@ -15,7 +15,7 @@ npm run build
 
 | File | Purpose |
 | --- | --- |
-| `tree.config.json` | Tree id and title, root people, research scopes, machine paths, viewer title, Vercel scope |
+| `tree.config.json` | Tree id and title, root people, research scopes, machine paths, viewer title |
 | `consents.json` | Which outward-facing helpers the owner has switched on (none at first) |
 | `AGENTS.md`, `GOAL.md` | Generic rules and work loop for the research agent |
 | `DECISIONS.md` | The owner's own goals, choices and authorizations |
@@ -73,7 +73,6 @@ The upgrade fetches the release from `engine.source` in `tree.config.json` (or `
 | `paths.primaryCheckout` | `null` (any) | The one checkout allowed to commit and deploy |
 | `paths.recordArchive` | `~/family-history-source-masters/<id>` | Source-master archive; `FAMILY_RECORD_ARCHIVE` overrides |
 | `viewer.title`, `shortTitle`, `subtitle` | the tree title | Viewer branding |
-| `vercel.scope` | `null` | Vercel team that owns the Blob store for approved records |
 | `research.questionIdPrefixes` | `["rq-frontier-"]` | Question-id prefixes the research README names once per group, to keep long branch lists short |
 | `research.submissionCheckpoints` | `[]` | Exact `SUBMIT` phrases the owner has typed for no-charge requests |
 | `consentsFile` | `consents.json` | Name of the consents file |

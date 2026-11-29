@@ -30,13 +30,19 @@ export async function buildStaticSite({ root, archiveRoot, outDir }) {
   try {
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, BUILD_MARKER), "Built by tools/build-static-site.mjs. The next build replaces this folder.\n");
-    const recordCount = await writeStaticRecords({
+    const { count: recordCount, thumbnailAspects } = await writeStaticRecords({
       siteDir: outDir,
       archiveRoot,
       records: projection.familyRecords.records,
       recordsManifest: projection.recordsManifest,
       viewerReadings: projection.viewerReadings
     });
+    // The page lays out each exhibit image from its thumbnail's shape before the
+    // picture arrives.
+    for (const exhibit of projection.familyData.exhibits || []) {
+      const aspect = thumbnailAspects.get(exhibit.image?.recordId);
+      if (aspect) exhibit.image.aspect = aspect;
+    }
     const data = ["familyData", "familyTreeLayouts", "familyRecords"]
       .map((name) => `globalThis.${name} = ${JSON.stringify(projection[name])};\n`)
       .join("");
@@ -61,20 +67,25 @@ export async function buildStaticSite({ root, archiveRoot, outDir }) {
 // Writes each document record's archive original into records/<id>/ with its
 // thumbnail, preview, reading and annotated PDF copies, and points the
 // projected record at those files. Originals must match the records manifest.
+// Returns the number of documents written and each thumbnail's aspect ratio.
 export async function writeStaticRecords({ siteDir, archiveRoot, records, recordsManifest, viewerReadings }) {
   const manifestById = new Map((recordsManifest.records || []).map((record) => [record.id, record]));
   const documents = records.filter((record) => record.kind === "document");
+  const thumbnailAspects = new Map();
   const batchSize = 4;
   for (let index = 0; index < documents.length; index += batchSize) {
-    await Promise.all(documents.slice(index, index + batchSize).map((record) => writeStaticRecord({
-      siteDir,
-      archiveRoot,
-      record,
-      source: manifestById.get(record.id),
-      reading: viewerReadings[record.id]
-    })));
+    await Promise.all(documents.slice(index, index + batchSize).map(async (record) => {
+      const aspect = await writeStaticRecord({
+        siteDir,
+        archiveRoot,
+        record,
+        source: manifestById.get(record.id),
+        reading: viewerReadings[record.id]
+      });
+      if (aspect) thumbnailAspects.set(record.id, aspect);
+    }));
   }
-  return documents.length;
+  return { count: documents.length, thumbnailAspects };
 }
 
 async function writeStaticRecord({ siteDir, archiveRoot, record, source, reading }) {
@@ -101,11 +112,14 @@ async function writeStaticRecord({ siteDir, archiveRoot, record, source, reading
   const derivativeSources = isPdf
     ? { thumbnail: renderPdfFirstPage(sourcePath, record.id) }
     : record.mediaType.startsWith("image/") ? { thumbnail: original, preview: original } : {};
+  let thumbnailAspect;
   for (const [variant, input] of Object.entries(derivativeSources)) {
-    record[`${variant}Url`] = write(`${variant}.webp`, (await renderDerivative(input, variant)).data);
+    const { data, info } = await renderDerivative(input, variant);
+    record[`${variant}Url`] = write(`${variant}.webp`, data);
+    if (variant === "thumbnail") thumbnailAspect = Math.round((info.width / info.height) * 1000) / 1000;
   }
 
-  if (!reading) return;
+  if (!reading) return thumbnailAspect;
   // A static server cannot outline a PDF passage on request, so each region
   // gets its own outlined copy.
   const regions = [];
@@ -115,6 +129,7 @@ async function writeStaticRecord({ siteDir, archiveRoot, record, source, reading
       : region);
   }
   record.readingsUrl = write("readings.json", `${JSON.stringify({ ...reading, regions })}\n`);
+  return thumbnailAspect;
 }
 
 function sha256(value) {

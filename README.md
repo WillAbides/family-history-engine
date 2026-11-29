@@ -48,7 +48,7 @@ A GEDCOM import comes in as research leads: every imported fact is a candidate, 
 
 - Node.js 22 or later.
 - Google Chrome or Chromium. On macOS and Linux, `npm run browser:start` opens a Chrome with the tree's own profile and `npm run local -- tools/<tool>.mjs` runs a research tool against it. On Windows the tools use the shared-browser bridge and the PowerShell wrappers. See [TREE-SETUP.md](TREE-SETUP.md#platforms) for what still needs Windows.
-- A Vercel Blob store of your own for approved records. Local viewing does not require one. To share the viewer, build it as a [static site](TREE-SETUP.md#static-site) for a web server of your own that limits access.
+- To share the viewer, a web server of your own that limits access. Build the viewer as a [static site](TREE-SETUP.md#static-site) for it.
 - An AI coding agent plan of your own. Long research sessions use a lot of it.
 
 ## Before you use the provider automation

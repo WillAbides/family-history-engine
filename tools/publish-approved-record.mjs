@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 
+// Publishes one record whose manifest entry is already approved for the viewer:
+// it checks the archive original and the verified people, then marks the
+// canonical target published.
+
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { put } from "@vercel/blob";
 import { writeJsonAtomic } from "./atomic-json.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
 
@@ -29,7 +32,7 @@ if (target.viewerPublishState === "published") {
   console.log(`${recordId} is already published`);
   process.exit(0);
 }
-if (target.viewerPublishState !== "pending-upload") {
+if (target.viewerPublishState !== "pending-publication") {
   throw new Error(`refusing to publish ${recordId}: viewer state is ${target.viewerPublishState || "unset"}`);
 }
 if (!target.archiveFile || path.basename(target.archiveFile) !== target.archiveFile) {
@@ -51,11 +54,6 @@ for (const field of ["sha256", "length", "mediaType"]) {
 if (path.basename(record.archivePath || "") !== target.archiveFile) {
   throw new Error(`archive filename mismatch between target and manifest for ${recordId}`);
 }
-const extension = path.extname(target.archiveFile).toLowerCase();
-const expectedBlobPath = `records/${recordId}/original${extension}`;
-if (record.viewer?.blobPath !== expectedBlobPath) {
-  throw new Error(`refusing to publish ${recordId}: blob path is not the deterministic record path`);
-}
 
 const sourceAtoms = JSON.parse(fs.readFileSync(path.join(root, "evidence", "source-atoms.json"), "utf8"));
 const atom = sourceAtoms.atoms.find((candidate) => candidate.id === (record.sourceAtomId || record.id));
@@ -76,16 +74,10 @@ const sha256 = createHash("sha256").update(contents).digest("hex");
 if (sha256 !== target.sha256) throw new Error(`hash mismatch for ${recordId}`);
 if (contents.length !== target.length) throw new Error(`byte-length mismatch for ${recordId}`);
 
-await put(expectedBlobPath, contents, {
-  access: "private",
-  allowOverwrite: true,
-  contentType: target.mediaType
-});
-
 const publishedAt = new Date().toISOString().slice(0, 10);
 target.viewerPublishState = "published";
 target.viewerPublishedAt = publishedAt;
 const route = (target.routes || []).find((candidate) => candidate.id === recordId);
 if (route) route.status = "published";
 writeJsonAtomic(targetPath, target);
-console.log(`uploaded ${recordId} (${contents.length} bytes)`);
+console.log(`published ${recordId} (${contents.length} bytes)`);

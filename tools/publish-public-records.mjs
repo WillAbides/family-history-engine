@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
-// Uploads public source masters awaiting private viewer publication.
+// Publishes public source masters awaiting private viewer publication: it
+// checks each archive original against the manifest and marks the record
+// approved, so the next static site build includes it.
 //
-// The canonical acquisition target decides whether a record awaits upload and
-// the manifest record supplies its custody and verified people; the legacy
+// The canonical acquisition target decides whether a record awaits publication
+// and the manifest record supplies its custody and verified people; the legacy
 // record-recovery-queue.json only scopes which records belong here (see
-// public-record-publication.mjs). After upload this writes the canonical
+// public-record-publication.mjs). This writes the canonical
 // target, the queue entry and the manifest viewer block itself, so the
 // stale-copy import step is not needed to finish publication.
 
@@ -13,9 +15,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { put } from "@vercel/blob";
 import { writeJsonAtomic } from "./atomic-json.mjs";
-import { blobPathFor, manifestViewerFor, publicationFacts, queueFieldsFromManifest, selectPendingPublicRecords } from "./public-record-publication.mjs";
+import { manifestViewerFor, publicationFacts, queueFieldsFromManifest, selectPendingPublicRecords } from "./public-record-publication.mjs";
 import { requestedPublishIds, selectRequested } from "./publish-selection.mjs";
 import { writeRegistryAtomic } from "./registry-write.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
@@ -46,7 +47,7 @@ if (skipped.length) console.log(`left for their owners (not requested): ${skippe
 for (const entry of pending) {
   const target = { id: entry.id, atomId: entry.item.atomId, ...publicationFacts(entry) };
   if (target.rights !== "family-viewer-approved") {
-    throw new Error(`refusing to publish ${target.id}: normalize documented public-domain or provider permission to family-viewer-approved before upload`);
+    throw new Error(`refusing to publish ${target.id}: normalize documented public-domain or provider permission to family-viewer-approved before publication`);
   }
   if (!target.peopleVerifiedAt || !target.peopleVerificationBasis) {
     throw new Error(`refusing to publish ${target.id}: visually verify the original and record its exact named family people first`);
@@ -65,11 +66,6 @@ for (const entry of pending) {
   const sha256 = createHash("sha256").update(contents).digest("hex");
   if (sha256 !== target.sha256) throw new Error(`hash mismatch for ${target.id}`);
   if (contents.length !== target.length) throw new Error(`byte-length mismatch for ${target.id}`);
-  await put(blobPathFor(target.id, target.mediaType), contents, {
-    access: "private",
-    allowOverwrite: true,
-    contentType: target.mediaType
-  });
   const publishedAt = new Date().toISOString().slice(0, 10);
   const viewer = manifestViewerFor(entry, publishedAt);
   Object.assign(entry.item, queueFieldsFromManifest(entry.record), { viewerPublishState: "published", viewerPublishedAt: publishedAt, viewer });
@@ -85,7 +81,7 @@ for (const entry of pending) {
     if (route) route.status = "published";
     writeJsonAtomic(canonicalPath, canonical);
   }
-  console.log(`uploaded ${target.id} (${contents.length} bytes)`);
+  console.log(`published ${target.id} (${contents.length} bytes)`);
 }
 
 if (!pending.length) console.log("no pending public source masters to publish");

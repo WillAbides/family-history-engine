@@ -32,7 +32,7 @@ const providerAccessStatuses = new Set([
 for (const record of manifest.records || []) {
   const sourceId = record.sourceAtomId || record.id;
   // A newly registered source master is deliberately absent from record.viewer
-  // until its private Blob upload succeeds. Preserve an explicit canonical
+  // until it is published. Preserve an explicit canonical
   // approved-private source policy during that pending interval; absence
   // of delivery metadata is not evidence that the source was reclassified as
   // a withheld control.

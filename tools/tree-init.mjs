@@ -56,7 +56,6 @@ export function treeConfigFor({ id, title, rootPersonIds = [], primaryCheckout =
     scopes: { default: "main", additional: [], dormant: [] },
     paths: { primaryCheckout, recordArchive: null },
     viewer: { title: `${title} Tree`, shortTitle: title, subtitle: `${title} history`, requireFlags: false },
-    vercel: { scope: null },
     consentsFile: "consents.json"
   };
 }
@@ -92,7 +91,6 @@ export function emptyStore({ title, rootPersonIds }) {
     "evidence/research/review-baseline.json": { schemaVersion: 1, createdAt: new Date().toISOString().slice(0, 10), policy: "Frozen allowlist for mechanically migrated review debt; a new tree starts with none.", sourcePersonLinkIds: [], assertionEvidenceKeys: [] },
     "evidence/records-manifest.json": { schemaVersion: 1, records: [] },
     "evidence/proof/person-id-aliases.json": { schemaVersion: 1, aliases: [] },
-    "evidence/viewer-blob-inventory.json": { schemaVersion: 1, records: [] },
     "evidence/viewer-annotations.json": { schemaVersion: 1, records: {} },
     "evidence/notable-people.json": { schemaVersion: 1, people: [], declined: [] },
     "evidence/source-name-backfill.json": { schemaVersion: 1, createdAt: new Date().toISOString().slice(0, 10), purpose: "Source atoms whose names were backfilled by a migration; a new tree has none.", atomIds: [] },

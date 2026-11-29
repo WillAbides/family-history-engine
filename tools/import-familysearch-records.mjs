@@ -58,13 +58,13 @@ for (const target of queue.targets) {
   }
   if (target.viewer?.titleMode) delete target.viewer.title;
   // A canonical approval (approved-private source plus a publish-eligible,
-  // pending-upload target) supersedes the queue's earlier withheld-control
+  // pending-publication target) supersedes the queue's earlier withheld-control
   // default. Project that one-way transition so the publisher selects it.
   if (target.viewerPublishState === "withheld-control"
-    && canonicalTarget?.viewerPublishState === "pending-upload"
+    && canonicalTarget?.viewerPublishState === "pending-publication"
     && canonicalTarget.viewer
     && canonicalViewerPublicationApproved(source, canonicalTarget)) {
-    target.viewerPublishState = "pending-upload";
+    target.viewerPublishState = "pending-publication";
     if ("publishEligible" in target) target.publishEligible = true;
     delete target.withholdReason;
   }
@@ -88,7 +88,7 @@ for (const target of queue.targets) {
   target.length = contents.length;
   const existing = recordsById.get(target.id) || {};
   target.acquiredAt ||= existing.acquiredAt || new Date().toISOString().slice(0, 10);
-  if (target.viewer) target.viewerPublishState ||= existing.viewer ? "published" : "pending-upload";
+  if (target.viewer) target.viewerPublishState ||= existing.viewer ? "published" : "pending-publication";
   if (target.viewerPublishState === "published") target.viewerPublishedAt ||= existing.viewer?.approvedAt || target.acquiredAt;
   const record = {
     ...existing,
@@ -117,8 +117,7 @@ for (const target of queue.targets) {
     record.viewer = {
       approved: true,
       approvedAt: existing.viewer?.approvedAt || target.viewerPublishedAt,
-      ...target.viewer,
-      blobPath: `records/${target.id}/original.jpg`
+      ...target.viewer
     };
   } else {
     delete record.viewer;

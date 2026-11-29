@@ -41,16 +41,3 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
   assert.ok(fs.existsSync(path.join(treeRoot, "evidence/proof/people/ann.json")), "tree data is never touched");
   assert.deepEqual(planUpgrade({ treeRoot, engineDir }), { added: [], changed: [], removed: [] }, "a second upgrade is a no-op");
 });
-
-test("an upgrade removes the retired hosted viewer", () => {
-  const treeRoot = tree({
-    "package.json": { name: "smith-family", version: "0.3.3" },
-    "app/page.js": "export default function Page() {}\n",
-    "middleware.js": "export function middleware() {}\n",
-    "next.config.mjs": "export default {};\n",
-    "vercel.json": {},
-    "lib/viewer-branding.js": "export default { title: \"Smith Family\" };\n"
-  });
-  const engineDir = tree({ "package.json": { name: "family-history-engine", version: "0.3.3" } });
-  assert.deepEqual(planUpgrade({ treeRoot, engineDir }).removed, ["app/page.js", "lib/viewer-branding.js", "middleware.js", "next.config.mjs", "vercel.json"]);
-});

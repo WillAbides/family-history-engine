@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 export const TREE_CONFIG_FILE = "tree.config.json";
 export const TREE_CONFIG_SCHEMA_VERSION = 1;
 // Version of the canonical evidence store layout (evidence/proof, sources,
-// citations, research, acquisition). Bump only with a migration under
-// tools/migrations/ that upgrades an existing tree.
+// citations, research, acquisition). Bump only with a step in
+// tools/store-migrations.mjs that upgrades an existing tree.
 export const STORE_SCHEMA_VERSION = 1;
 export const DEFAULT_SCOPE = "main";
 
@@ -71,10 +71,6 @@ export function defaultTreeConfig() {
       // How the viewer names each root person: [{ personId, name, sideLabel,
       // sideViewId }]. Defaults to the tree roots, named from the store.
       roots: []
-    },
-    vercel: {
-      // Vercel team scope for direct publication and Blob audits.
-      scope: null
     },
     consentsFile: "consents.json",
     // The tree's owner: signs outgoing enquiries; the personal mailbox
@@ -243,10 +239,6 @@ export function ownerSurnameOrNull(config = loadTreeConfig()) {
 
 export function viewerTitle(config = loadTreeConfig()) {
   return viewerBranding(config).title;
-}
-
-export function vercelScopeArgs(config = loadTreeConfig()) {
-  return config.vercel.scope ? ["--scope", config.vercel.scope] : [];
 }
 
 // A filesystem-safe prefix for temporary directories, e.g. screenshot runs.

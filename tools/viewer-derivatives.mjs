@@ -1,12 +1,15 @@
-// Renders the viewer's thumbnail and preview images from an archive original,
-// for both the Blob publisher and the static site.
+// Renders the static site's thumbnail and preview images from an archive original.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { derivativeProfiles } from "./viewer-blob-inventory.mjs";
+
+const derivativeProfiles = Object.freeze({
+  thumbnail: Object.freeze({ width: 1_200, height: 600, quality: 82 }),
+  preview: Object.freeze({ width: 2_000, height: 2_000, quality: 80 })
+});
 
 export async function renderDerivative(source, variant) {
   const profile = derivativeProfiles[variant];

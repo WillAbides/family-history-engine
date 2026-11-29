@@ -1,8 +1,8 @@
 // Row-level commits for the shared registry files.
 //
 // Several sessions append rows to the same registry files (the records manifest, the
-// subscription and recovery queues, the Blob inventory, the extraction campaign and the
-// unrecorded-kinship baseline). Committing a whole working-tree copy would carry another
+// subscription and recovery queues, the extraction campaign and the unrecorded-kinship
+// baseline). Committing a whole working-tree copy would carry another
 // session's half-finished rows, which used to force sessions to take turns. Instead,
 // `deploy:main -- --records <id ...>` commits HEAD's copy of each registry plus exactly the
 // named rows taken from the working tree, so concurrent sessions never block each other.
@@ -17,7 +17,6 @@ export const REGISTRY_FILES = Object.freeze([
   { path: "evidence/records-manifest.json", lists: [["records", "id"]] },
   { path: "evidence/subscription-records-queue.json", lists: [["targets", "id"]] },
   { path: "evidence/record-recovery-queue.json", lists: [["targets", "id"]] },
-  { path: "evidence/viewer-blob-inventory.json", lists: [["records", "id"]] },
   { path: "evidence/research/unrecorded-kinship-baseline.json", kinship: true },
 ]);
 

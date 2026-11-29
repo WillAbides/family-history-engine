@@ -73,8 +73,8 @@ export function contentOverridesAfter(args) {
 }
 
 // --records takes every following argument up to the next flag: record or target ids whose rows
-// in the shared registry files (records manifest, subscription and recovery queues, Blob
-// inventory, extraction campaign, kinship baseline) are committed as HEAD plus exactly those
+// in the shared registry files (records manifest, subscription and recovery queues,
+// extraction campaign, kinship baseline) are committed as HEAD plus exactly those
 // rows, so a concurrent session's uncommitted rows in the same files never enter the commit.
 export function recordsAfter(args) {
   const ids = [];

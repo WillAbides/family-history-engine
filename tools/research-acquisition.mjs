@@ -3,7 +3,7 @@ import { isVerifiedBoundedNegativeAttempt } from "./research-provider-results.mj
 export const acquisitionTargetStatuses = new Set([
   "published",
   "preserved-withheld",
-  "archived-pending-upload",
+  "archived-pending-publication",
   "satisfied-by-equivalent-route",
   "superseded",
   "citation-only",
@@ -30,7 +30,7 @@ export const acquisitionRouteStatuses = new Set([
   "queued-free-search",
   "ready-download",
   "ready-subscription-capture",
-  "acquired-pending-upload",
+  "acquired-pending-publication",
   "error-retryable",
   "needs-semantic-reconciliation",
   "search-no-candidates",
@@ -61,7 +61,7 @@ const actionableStatusMap = Object.freeze({
   "queued-free-search": "queued-search",
   "ready-download": "ready-download",
   "ready-subscription-capture": "ready-subscription-capture",
-  "acquired-pending-upload": "archived-pending-upload",
+  "acquired-pending-publication": "archived-pending-publication",
   "error-retryable": "retryable-error",
   "needs-semantic-reconciliation": "needs-result-review",
   "search-no-candidates": "needs-locator",
@@ -128,7 +128,7 @@ export function reconcileAcquisitionTarget(target, { recordsById, recordsBySourc
       return reconciliation("satisfied", "published", { recordId: ownedRecord.id });
     }
     if (source.viewerPolicy === "approved-private") {
-      return reconciliation("actionable", "archived-pending-upload", { recordId: ownedRecord.id });
+      return reconciliation("actionable", "archived-pending-publication", { recordId: ownedRecord.id });
     }
     return reconciliation("satisfied", "preserved-withheld", { recordId: ownedRecord.id });
   }
@@ -272,7 +272,7 @@ function reconciliation(state, status, extra = {}) {
 function actionableRank(status) {
   return [
     "ready-download",
-    "acquired-pending-upload",
+    "acquired-pending-publication",
     "ready-subscription-capture",
     "needs-semantic-reconciliation",
     "queued-free-search",

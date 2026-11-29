@@ -45,7 +45,7 @@ test("published, pending, restricted or unverified records are not gaps", () => 
   assert.equal(citedRecordViewerGaps(context({ record: { viewer: { approved: true } } })).gaps.length, 0);
   assert.equal(citedRecordViewerGaps(context({
     source: { viewerPolicy: "approved-private" },
-    target: { desiredArtifact: { publishEligible: true }, viewerPublishState: "pending-upload" }
+    target: { desiredArtifact: { publishEligible: true }, viewerPublishState: "pending-publication" }
   })).gaps.length, 0);
   assert.equal(citedRecordViewerGaps(context({ record: { privacy: "restricted" } })).gaps.length, 0);
   const restrictedRights = citedRecordViewerGaps(context({ record: { rights: "restricted" } }));
@@ -74,7 +74,7 @@ test("promotion sets publication intent and binds principals to the record's ato
   assert.equal(promoted.publishEligible, true);
   assert.equal(promoted.evidenceRole, "direct-or-supporting");
   assert.equal(promoted.withholdReason, undefined);
-  assert.equal(promoted.viewerPublishState, "pending-upload");
+  assert.equal(promoted.viewerPublishState, "pending-publication");
   assert.equal(promoted.viewer.title, undefined);
   assert.deepEqual(promoted.viewer.titlePrincipals, [{ personId: "p", sourceAtomId: "rec" }]);
 });

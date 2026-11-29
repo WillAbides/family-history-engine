@@ -24,18 +24,13 @@ import { spawnSync } from "node:child_process";
 import { TREE_CONFIG_FILE, engineRoot } from "./tree-config.mjs";
 import { ENGINE_COPY_EXCLUDES, ENGINE_COPY_PATHS } from "./tree-init.mjs";
 
-// Paths earlier engines copied into trees and this one no longer ships (the
-// hosted viewer). An upgrade removes them like any other dropped engine file.
-const RETIRED_ENGINE_PATHS = ["app", "middleware.js", "next.config.mjs", "vercel.json"];
-const UPGRADE_PATHS = [...ENGINE_COPY_PATHS, ...RETIRED_ENGINE_PATHS];
-
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, ...options });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed:\n${(result.stderr || result.stdout || "").slice(-4000)}`);
   return result.stdout;
 }
 
-const inEnginePaths = (file) => UPGRADE_PATHS.some((prefix) => file === prefix || file.startsWith(`${prefix}/`))
+const inEnginePaths = (file) => ENGINE_COPY_PATHS.some((prefix) => file === prefix || file.startsWith(`${prefix}/`))
   && !ENGINE_COPY_EXCLUDES.some((pattern) => pattern.test(file));
 
 export function engineFilesIn(dir) {
@@ -117,7 +112,7 @@ function main() {
   if (!from) throw new Error("Pass --from <engine git URL or local directory> (or set engine.source in tree.config.json).");
   const ref = value("--ref") || null;
 
-  const dirty = run("git", ["status", "--porcelain", "--", ...UPGRADE_PATHS], { cwd: treeRoot }).trim();
+  const dirty = run("git", ["status", "--porcelain", "--", ...ENGINE_COPY_PATHS], { cwd: treeRoot }).trim();
   if (dirty && !args.includes("--force")) {
     throw new Error(`Uncommitted changes to engine files would be lost:\n${dirty}\nCommit or discard them, or pass --force.`);
   }

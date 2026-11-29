@@ -24,10 +24,8 @@ if (note.length > 500 || /password|token|secret|credit card|contact details/i.te
 
 const queuePath = path.join(root, queueFiles[queueName]);
 const manifestPath = path.join(root, "evidence", "records-manifest.json");
-const inventoryPath = path.join(root, "evidence", "viewer-blob-inventory.json");
 const queue = JSON.parse(fs.readFileSync(queuePath, "utf8"));
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-const inventory = JSON.parse(fs.readFileSync(inventoryPath, "utf8"));
 const store = loadResearchStore();
 const target = queue.targets?.find((item) => item.id === targetId);
 if (!target) throw new Error(`unknown ${queueName} target: ${targetId}`);
@@ -66,13 +64,11 @@ atom.artifactPurpose = "control";
 delete atom.unlinkedNames;
 delete atom.intendedPersonIds;
 acquisitionTarget.desiredArtifact = { publishEligible: false };
-inventory.records = (inventory.records || []).filter((item) => item.id !== targetId);
 
 writeJsonAtomic(queuePath, queue);
 writeJsonAtomic(manifestPath, manifest);
 writeJsonAtomic(atom.__file, atom);
 writeJsonAtomic(acquisitionTarget.__file, acquisitionTarget);
-writeJsonAtomic(inventoryPath, inventory);
 console.log(`withheld misidentified record ${targetId}; preserved its source master as a control`);
 
 function valueAfter(flag) {

@@ -6,7 +6,7 @@ export const acquisitionAttemptOutcomeToRoute = new Map([
   ["ready-download", "ready-download"],
   ["ready-subscription-capture", "ready-subscription-capture"],
   ["acquired-original", "acquired"],
-  ["archived-pending-upload", "acquired-pending-upload"],
+  ["archived-pending-publication", "acquired-pending-publication"],
   ["retryable-error", "error-retryable"],
   ["needs-interactive-sign-in", "needs-interactive-sign-in"],
   ["needs-interactive-payment", "needs-interactive-payment"],
