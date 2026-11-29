@@ -4,6 +4,10 @@ This repository holds two things: the **engine** (`tools/`, `lib/`, `assets/`, t
 
 Common setup, build, check, test, site, and upgrade commands are exposed through `script/`. New trees receive these scripts from the engine, and engine upgrades keep them in sync.
 
+In a built tree, run `script/check data` for data validation or `script/check` to also check the layout and viewer. `script/check site` adds the gazetteer check and site tests without building the site. Tree and site checks reuse successful results on unchanged content. Set `VALIDATION_STAMPS=off` to rerun every step.
+
+`script/test` runs the engine, research, and site suites. To run just one group from the full checks, name it explicitly, for example `script/test tree` or `script/test gro`.
+
 ## Start a new tree
 
 ```sh
@@ -24,6 +28,8 @@ script/build
 | `evidence/` | An empty canonical store, or one built from the GEDCOM |
 
 `node tools/gedcom-import.mjs --file <file.ged>` imports into an existing, near-empty tree the same way. With `--gedcom`, every person, name, life event, place and parent link in the file becomes a **candidate** assertion backed by a single family-statement source for the file. The importer opens one research question per imported parent link, so the agent's first job is to check the imported tree against original records. Nothing imported is treated as proven.
+
+For a tree started from a GEDCOM, the **Everyone** map shows the root person's siblings beside them without repeating their shared ancestors. **Ancestors only** shows just the root and their direct ancestors. These views are saved in `evidence/research/tree-presentation.json`. Upgrading the engine leaves an existing tree's views unchanged.
 
 Then:
 
@@ -52,7 +58,7 @@ The build checks the tree's gazetteer entries. A place without coordinates stays
 
 The static site has no sign-in of its own. It holds living people's details and the approved records themselves, so publish it only behind a web server that limits access to the people who may see the tree.
 
-The build runs the `site:check` gate and publishes only allowlisted data. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
+The build runs `script/check site` and publishes only allowlisted data. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
 
 ## Upgrading the engine
 
@@ -127,7 +133,7 @@ The export carries every non-rejected person, event, place and parent link, with
 
 The engine was separated from the tree it was first built for in stages. These parts still assume it:
 
-- Some tests in `data:check` read the original tree's store or its frontier baseline. A new tree should run `npm run build` and `node tools/check-new-tree.mjs`, which run only the checks that hold for any tree.
+- Some tests in `script/check data` read the tree's store or its frontier baseline. After `script/build`, a new tree can run `script/check-new-tree` for checks that hold for any tree.
 - The viewer shell (`index.html`) takes its title, roots, tabs and labels from `tree.config.json`.
 - The flag and country list (`tools/place-labels.mjs`, `assets/flags/`) covers seven countries (England, Germany, Ireland, Italy, Scotland, United States, Wales).
 - Browser automation, credential storage and mailbox reading require Windows Chrome over CDP from WSL, Windows DPAPI and the PowerShell wrappers.

@@ -2315,7 +2315,7 @@
         if (![...picker.options].some((option) => option.value === viewId)) picker.add(new Option(view.label || viewId, viewId));
       }
       const fullButton = segment.querySelector('[data-tree-view="full"]');
-      if (fullButton) fullButton.title = `All direct ancestors of ${nameList(rootNames)}`;
+      if (fullButton) fullButton.title = views.full.note || `All direct ancestors of ${nameList(rootNames)}`;
       if (Object.keys(views).length < 2) {
         segment.hidden = true;
         picker.closest("label").hidden = true;
@@ -6481,8 +6481,8 @@
         if (generation === 2) return "Parents' generation";
         if (generation === 3) return "Grandparents' generation";
       }
-      // With a home child (generation 0) the roots are generation 1.
-      const fromRoots = generation - (homeChildId ? 1 : 0);
+      // The overlay reserves generation 0 for children even without a home child.
+      const fromRoots = generation - (detailed || homeChildId ? 1 : 0);
       if (fromRoots < 0) return viewerProfile.homeChildName;
       if (fromRoots === 0) return treeRoots.map((root) => root.name).join(" & ");
       if (fromRoots === 1) return "Parents";
