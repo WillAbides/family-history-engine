@@ -48,8 +48,8 @@ test("records are written beside the site with relative URLs, derivatives and re
     regions: [{ id: "household", label: "Household", rect: [0.1, 0.1, 0.5, 0.2], readingIds: ["line-1"] }]
   };
   const records = [
-    { id: "census-1881", kind: "document", mediaType: "image/png", fileUrl: "/api/records/census-1881", readingsUrl: "/api/records/census-1881/readings" },
-    { id: "unread-photo", kind: "document", mediaType: "image/png", fileUrl: "/api/records/unread-photo", readingsUrl: "/api/records/unread-photo/readings" },
+    { id: "census-1881", kind: "document", mediaType: "image/png" },
+    { id: "unread-photo", kind: "document", mediaType: "image/png" },
     { id: "parish-register", kind: "citation", title: "Parish register" }
   ];
 

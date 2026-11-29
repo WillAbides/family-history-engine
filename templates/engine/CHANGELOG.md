@@ -2,6 +2,11 @@
 
 The first heading is the version `npm run engine:release` publishes. Upgrade a tree with `npm run tree:upgrade -- --ref v<version>`.
 
+## Unreleased
+
+- The hosted, passphrase-gated viewer (Next.js on Vercel) is gone. Share the viewer as a static site (`npm run site:static`). Also gone: `site:stage`, `site:build`, `site:dev`, `site:dev:local`, `deploy:status`, `auth:hash`, `tree:branding`, `deploy:main --wait` and the `next`, `react`, `react-dom` and `jose` dependencies. Approved records still go to Vercel Blob.
+- Upgrading removes `app/`, `middleware.js`, `next.config.mjs` and `vercel.json` from a tree. Delete `lib/viewer-branding.js` and any `.next/`, `.viewer-server/` or `public/tree/` folders yourself.
+
 ## 0.3.3 — 2026-11-20
 
 - Tested on macOS 26 (Apple silicon, Node 22): the engine tests, the five-minute walkthrough, the new-tree checks, `browser:start`/`npm run local` against Chrome, and the Keychain secret store.

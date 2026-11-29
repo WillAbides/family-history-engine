@@ -1,6 +1,6 @@
 // Engine boundary ratchet.
 //
-// The engine (tools/, lib/, app/ and the viewer shell) must not grow new
+// The engine (tools/, lib/ and the viewer shell) must not grow new
 // knowledge of one particular family. Tree-specific code belongs under tree/,
 // and tree-specific words (surnames, places, person ids) belong in the
 // canonical store or tree.config.json.
@@ -21,7 +21,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { engineRoot, loadTreeConfig } from "./tree-config.mjs";
 
-export const ENGINE_PATHS = ["tools", "lib", "app", "index.html", "middleware.js", "next.config.mjs"];
+export const ENGINE_PATHS = ["tools", "lib", "index.html"];
 const SKIP = [/^tools\/data\//, /\.(png|jpe?g|gif|webp|woff2?|ttf|pdf)$/i];
 
 export function boundaryConfig(config) {

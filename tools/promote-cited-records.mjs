@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Check or promote preserved originals that established conclusions cite but
-// the protected viewer still withholds. See cited-record-viewer.mjs.
+// the viewer still withholds. See cited-record-viewer.mjs.
 //
 //   node tools/promote-cited-records.mjs --check
 //   node tools/promote-cited-records.mjs --write [--viewers <file.json>] [--record <id>...]

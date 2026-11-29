@@ -4,12 +4,12 @@
 //   npm run tree:upgrade -- [--from <git URL | local engine dir>] [--ref <tag or branch>] [--dry-run] [--force] [--install]
 //   node <new engine>/tools/tree-upgrade.mjs --tree <tree dir> --from <new engine>   (a tree without this script)
 //
-// Replaces only the engine's files (tools/, lib/, app/, assets/, the viewer
-// shell, package files, templates) with those of the chosen release. The
-// tree's own files are never touched: evidence/, tree/, data/,
-// tree.config.json, consents.json, AGENTS.md, GOAL.md, DECISIONS.md. Inside
-// the engine paths the tree keeps its viewer branding (regenerated from its
-// config) and its package name.
+// Replaces only the engine's files (tools/, lib/, assets/, the viewer shell,
+// package files, templates) with those of the chosen release, and removes
+// files the engine has retired. The tree's own files are never touched:
+// evidence/, tree/, data/, tree.config.json, consents.json, AGENTS.md,
+// GOAL.md, DECISIONS.md. Inside the engine paths the tree keeps its package
+// name.
 //
 // It refuses when the tree has uncommitted changes to engine files (they
 // would be lost) unless --force. After copying it records the engine version
@@ -21,11 +21,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { TREE_CONFIG_FILE, VIEWER_BRANDING_FILE, engineRoot } from "./tree-config.mjs";
+import { TREE_CONFIG_FILE, engineRoot } from "./tree-config.mjs";
 import { ENGINE_COPY_EXCLUDES, ENGINE_COPY_PATHS } from "./tree-init.mjs";
 
-// Engine-path files the tree keeps as its own across an upgrade.
-export const TREE_OWNED_ENGINE_FILES = Object.freeze([VIEWER_BRANDING_FILE]);
+// Paths earlier engines copied into trees and this one no longer ships (the
+// hosted viewer). An upgrade removes them like any other dropped engine file.
+const RETIRED_ENGINE_PATHS = ["app", "middleware.js", "next.config.mjs", "vercel.json"];
+const UPGRADE_PATHS = [...ENGINE_COPY_PATHS, ...RETIRED_ENGINE_PATHS];
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, ...options });
@@ -33,7 +35,7 @@ function run(command, args, options = {}) {
   return result.stdout;
 }
 
-const inEnginePaths = (file) => ENGINE_COPY_PATHS.some((prefix) => file === prefix || file.startsWith(`${prefix}/`))
+const inEnginePaths = (file) => UPGRADE_PATHS.some((prefix) => file === prefix || file.startsWith(`${prefix}/`))
   && !ENGINE_COPY_EXCLUDES.some((pattern) => pattern.test(file));
 
 export function engineFilesIn(dir) {
@@ -59,7 +61,6 @@ function listAll(dir, prefix = "") {
 export function planUpgrade({ treeRoot, engineDir }) {
   const incoming = new Set(engineFilesIn(engineDir));
   const current = new Set(engineFilesIn(treeRoot));
-  const owned = new Set(TREE_OWNED_ENGINE_FILES);
   // Package files differ only by the tree's own name, which it keeps.
   const unnamed = (dir, file) => {
     const raw = fs.readFileSync(path.join(dir, file), "utf8");
@@ -70,9 +71,9 @@ export function planUpgrade({ treeRoot, engineDir }) {
     return JSON.stringify(json);
   };
   const same = (file) => unnamed(treeRoot, file) === unnamed(engineDir, file);
-  const added = [...incoming].filter((file) => !current.has(file) && !owned.has(file));
-  const changed = [...incoming].filter((file) => current.has(file) && !owned.has(file) && !same(file));
-  const removed = [...current].filter((file) => !incoming.has(file) && !owned.has(file));
+  const added = [...incoming].filter((file) => !current.has(file));
+  const changed = [...incoming].filter((file) => current.has(file) && !same(file));
+  const removed = [...current].filter((file) => !incoming.has(file));
   return { added, changed, removed };
 }
 
@@ -116,7 +117,7 @@ function main() {
   if (!from) throw new Error("Pass --from <engine git URL or local directory> (or set engine.source in tree.config.json).");
   const ref = value("--ref") || null;
 
-  const dirty = run("git", ["status", "--porcelain", "--", ...ENGINE_COPY_PATHS], { cwd: treeRoot }).trim();
+  const dirty = run("git", ["status", "--porcelain", "--", ...UPGRADE_PATHS], { cwd: treeRoot }).trim();
   if (dirty && !args.includes("--force")) {
     throw new Error(`Uncommitted changes to engine files would be lost:\n${dirty}\nCommit or discard them, or pass --force.`);
   }
@@ -150,7 +151,6 @@ function main() {
 
     // The new engine's own tools take it from here.
     const node = (script, extra = []) => run(process.execPath, [script, ...extra], { cwd: treeRoot });
-    node("tools/tree-config.mjs", ["--write-branding"]);
     process.stdout.write(node("tools/store-migrations.mjs"));
     const lockAfter = dependencies();
     if (lockAfter !== lockBefore) {

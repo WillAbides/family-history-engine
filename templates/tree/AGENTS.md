@@ -7,7 +7,7 @@ These rules apply to every agent working on this family tree. `GOAL.md` says wha
 - Write, commit and deploy only from the primary checkout named by `paths.primaryCheckout` in `tree.config.json` (any checkout when it is unset), on branch `main`, current with `origin/main`. Never write from an alternate clone or worktree, never reset or discard work you did not make, never force-push.
 - Commit through `npm run deploy:main -- --message "<message>" --paths <files>`. It regenerates derived files, validates, commits exactly the named paths and pushes. Shared registries (`evidence/records-manifest.json` and the other queues) are committed by row with `--records <ids>`, never named in `--paths`.
 - Never edit generated views: `data/family/*.json`, `data/family-data.js`, `data/tree-layouts.js`, `evidence/source-atoms.json`, `evidence/viewer-sources.json`, `evidence/acquisition-session-queue.json`.
-- Never publish the repository root. The viewer is built from the allowlisted protected build (`npm run site:stage`) or static site (`npm run site:static`). Canonical data, queues, tools and notes never enter either. The static site has no sign-in, so publish it only behind a web server that limits access.
+- Never publish the repository root. The viewer is built as an allowlisted static site (`npm run site:static`). Canonical data, queues, tools and notes never enter it. The static site has no sign-in, so publish it only behind a web server that limits access.
 
 ## Evidence
 
@@ -22,7 +22,7 @@ These rules apply to every agent working on this family tree. `GOAL.md` says wha
 ## Records and privacy
 
 - Keep browser screenshots, checkout and account pages, and restricted record downloads out of Git. Record every acquired source in `evidence/records-manifest.json`.
-- Keep payment data, passwords, API keys and viewer secrets out of code, chat, `.env`, logs and screenshots.
+- Keep payment data, passwords and API keys out of code, chat, `.env`, logs and screenshots.
 - Respect each provider's terms. Records acquired under one person's subscription are for this tree only.
 
 ## Outward-facing helpers

@@ -1,6 +1,6 @@
 # family-history-engine
 
-An evidence-first genealogy research harness for AI coding agents (Claude Code, Codex). It keeps a family tree as a canonical store of sourced assertions, schedules research questions, drives provider searches and record acquisition, records every search so it is never repeated blindly, and publishes a protected, passphrase-gated tree viewer.
+An evidence-first genealogy research harness for AI coding agents (Claude Code, Codex). It keeps a family tree as a canonical store of sourced assertions, schedules research questions, drives provider searches and record acquisition, records every search so it is never repeated blindly, and builds a tree viewer you can publish as a static site.
 
 Every fact is an assertion with an assessment (established, candidate, unresolved, rejected), a conclusion and its evidence. A parent link needs an archived original with an independent review before it counts.
 
@@ -47,7 +47,7 @@ A GEDCOM import comes in as research leads: every imported fact is a candidate, 
 
 - Node.js 22 or later.
 - Google Chrome or Chromium. On macOS and Linux, `npm run browser:start` opens a Chrome with the tree's own profile and `npm run local -- tools/<tool>.mjs` runs a research tool against it. On Windows the tools use the shared-browser bridge and the PowerShell wrappers. See [TREE-SETUP.md](TREE-SETUP.md#platforms) for what still needs Windows.
-- A Vercel project and Blob store of your own to host the protected viewer. Local viewing does not require either. The viewer can also be built as a [static site](TREE-SETUP.md#static-site) for a web server of your own that limits access.
+- A Vercel Blob store of your own for approved records. Local viewing does not require one. To share the viewer, build it as a [static site](TREE-SETUP.md#static-site) for a web server of your own that limits access.
 - An AI coding agent plan of your own. Long research sessions use a lot of it.
 
 ## Before you use the provider automation

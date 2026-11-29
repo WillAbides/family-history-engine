@@ -231,17 +231,6 @@ export function viewerProfile(config = loadTreeConfig(), nameOf = () => null) {
   };
 }
 
-// The protected viewer's server code (app/layout.js, app/login/page.js,
-// lib/viewer-auth.js) reads its title and session issuer from
-// lib/viewer-branding.js, kept equal to this.
-export const VIEWER_BRANDING_FILE = "lib/viewer-branding.js";
-export function viewerBrandingSource({ title, issuer }) {
-  return `// Generated from tree.config.json by node tools/tree-config.mjs --write-branding.\nexport default ${JSON.stringify({ title, issuer }, null, 2)};\n`;
-}
-export function viewerBrandingFile(config = loadTreeConfig()) {
-  return viewerBrandingSource({ title: config.viewer.exportTitle || config.tree.title, issuer: config.tree.id });
-}
-
 // The name outgoing enquiries are signed with; the helpers refuse to send
 // without it.
 export function ownerName(config = loadTreeConfig()) {
@@ -276,10 +265,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   try {
     const config = loadTreeConfig({ fresh: true });
-    if (args.includes("--write-branding")) {
-      fs.writeFileSync(path.join(engineRoot, VIEWER_BRANDING_FILE), viewerBrandingFile(config));
-      console.log(`wrote ${VIEWER_BRANDING_FILE}`);
-    } else if (args.includes("--check")) {
+    if (args.includes("--check")) {
       console.log(`tree config ok: ${config.tree.id} (scopes ${researchScopes(config).join(", ")}; store schema v${config.store.schemaVersion})`);
     } else {
       console.log(JSON.stringify(config, null, 2));

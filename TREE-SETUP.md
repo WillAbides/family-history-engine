@@ -1,6 +1,6 @@
 # Setting up a tree
 
-This repository holds two things: the **engine** (`tools/`, `lib/`, `app/`, `assets/`, the viewer shell `index.html`) and one family's **tree** (`evidence/`, `tree/`, `tree.config.json`, `consents.json` and the runbooks). The engine reads everything specific to a tree or a machine from that tree's files, so another family can run the same engine on their own tree.
+This repository holds two things: the **engine** (`tools/`, `lib/`, `assets/`, the viewer shell `index.html`) and one family's **tree** (`evidence/`, `tree/`, `tree.config.json`, `consents.json` and the runbooks). The engine reads everything specific to a tree or a machine from that tree's files, so another family can run the same engine on their own tree.
 
 ## Start a new tree
 
@@ -42,25 +42,13 @@ The store, build, validators, GEDCOM tools, life stories and viewer run anywhere
 
 `npm run local` holds one browser lock so tasks never drive Chrome at the same time, and runs the tool as the Windows wrappers would. Secrets go in the operating system's own store: `npm run secret -- set <name>` (value on stdin), `status` and `delete`, kept in the macOS Keychain or the Linux Secret Service under the tree's id. The contact-form requester profile is stored as JSON (`npm run secret -- set archive-request-profile`) and handed to the form helper with `npm run local -- tools/authorized-contact-form.mjs --target <id> --contact-profile-stdin --secret-stdin archive-request-profile`; the TLCPL library profile uses the store directly. Tested on macOS (Apple silicon) and in Linux CI. Over SSH the macOS login Keychain is locked, so store secrets from Terminal on the Mac or run `security unlock-keychain` first. Still Windows-only for now: the Lob cheque account and the API-key bridges, the personal IMAP mailbox reader, and the wrappers' window handling.
 
-## Local private viewer
-
-On macOS or Linux, the private viewer can serve approved original records from `paths.recordArchive` without uploading them to Blob. Configure the two secrets once in an interactive terminal:
-
-```sh
-node tools/hash-viewer-password.mjs --value-only | node tools/secret-store.mjs set viewer-password-hash
-openssl rand -base64 48 | node tools/secret-store.mjs set viewer-session-secret
-npm run site:dev:local
-```
-
-The viewer requires the passphrase. Only records approved for the family viewer are available, and local delivery serves originals rather than thumbnails or previews. Protect access to the development server and archive. Production continues to use private Blob storage.
-
 ## Static site
 
 `npm run site:static` builds the viewer as plain files in `static-site/`. Add `-- --out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
 
 The static site has no sign-in of its own. It holds living people's details and the approved records themselves, so publish it only behind a web server that limits access to the people who may see the tree.
 
-The build runs the same `site:check` gate and publishes the same allowlisted data as the protected viewer. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
+The build runs the `site:check` gate and publishes only allowlisted data. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
 
 ## Upgrading the engine
 
@@ -86,7 +74,7 @@ The upgrade fetches the release from `engine.source` in `tree.config.json` (or `
 | `paths.desktopMirror` | `null` (none) | Mirror target for `npm run sync:win` |
 | `paths.recordArchive` | `~/family-history-source-masters/<id>` | Source-master archive; `FAMILY_RECORD_ARCHIVE` overrides |
 | `viewer.title`, `shortTitle`, `subtitle` | the tree title | Viewer branding |
-| `vercel.scope` | `null` | Vercel team for direct publication |
+| `vercel.scope` | `null` | Vercel team that owns the Blob store for approved records |
 | `research.questionIdPrefixes` | `["rq-frontier-"]` | Question-id prefixes the research README names once per group, to keep long branch lists short |
 | `research.submissionCheckpoints` | `[]` | Exact `SUBMIT` phrases the owner has typed for no-charge requests |
 | `consentsFile` | `consents.json` | Name of the consents file |

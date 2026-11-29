@@ -1,6 +1,6 @@
-// The viewer's publication boundary, shared by the protected hosted build
-// (tools/build-hosted-viewer.mjs) and the static site (tools/build-static-site.mjs).
-// Only what these projections allow leaves the repository.
+// The viewer's publication boundary for the static site
+// (tools/build-static-site.mjs). Only what these projections allow leaves the
+// repository.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -13,8 +13,8 @@ import { displayPersonName } from "./person-names.mjs";
 
 const TREE_ASSET_NAMES = ["tree-lineage.js", "tree-recency.js", "tree-print.js", "tree-charts.js", "tree-places.js", "place-basemap.js"];
 
-// Record URLs point at the hosted viewer's routes (/api/records/...); the
-// static build rewrites them to its own files.
+// Document records carry no file URLs. The static build writes the files and
+// points each record at them.
 export function buildViewerProjection(root) {
   const familyData = projectFamilyData(buildFamilyData());
   const familyTreeLayouts = projectLayouts(loadTreeLayouts());
@@ -31,11 +31,10 @@ export function buildViewerProjection(root) {
       || deliveryByRecordId.get(exhibit.image?.recordId)?.preview;
     if (variant?.width > 0 && variant?.height > 0) exhibit.image.aspect = Math.round((variant.width / variant.height) * 1000) / 1000;
   }
-  const { familyRecords, privateRecords } = projectViewerRecords(
+  const { familyRecords } = projectViewerRecords(
     recordsManifest,
     sourceRegistry,
     familyData,
-    blobInventory,
     sourceInventory
   );
   const viewerReadings = loadViewerReadings(root, recordsManifest, familyData);
@@ -44,9 +43,8 @@ export function buildViewerProjection(root) {
     const reading = viewerReadings[record.id];
     record.readingStatus = reading?.status || "needs-review";
     record.highlightStatus = reading?.regions.length ? "reviewed" : "needs-review";
-    record.readingsUrl = `/api/records/${encodeURIComponent(record.id)}/readings`;
   }
-  return { familyData, familyTreeLayouts, familyRecords, privateRecords, recordsManifest, viewerReadings };
+  return { familyData, familyTreeLayouts, familyRecords, recordsManifest, viewerReadings };
 }
 
 // The viewer shell's static files, keyed by their path relative to the shell.

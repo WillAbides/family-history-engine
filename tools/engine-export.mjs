@@ -4,7 +4,7 @@
 //   node tools/engine-export.mjs --out <dir> [--ref HEAD] [--report]
 //
 // The export is built from the engine files committed at --ref (tools/,
-// lib/, app/, assets/, the viewer shell, package files, templates), minus
+// lib/, assets/, the viewer shell, package files, templates), minus
 // the files tree.config.json `engineExport.exclude` lists as this tree's own
 // (frontier contracts, one-off migrations, tests built on real people). It
 // has no Git history.
@@ -18,7 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { VIEWER_BRANDING_FILE, engineRoot, loadTreeConfig, viewerBrandingSource } from "./tree-config.mjs";
+import { engineRoot, loadTreeConfig } from "./tree-config.mjs";
 import { ENGINE_COPY_EXCLUDES, ENGINE_COPY_PATHS, engineFiles } from "./tree-init.mjs";
 
 function git(args, options = {}) {
@@ -172,9 +172,6 @@ export function buildEngineExport({ out, ref = "HEAD", root = engineRoot, config
       const before = content.toString("utf8");
       if (!before.includes(rule.find)) throw new Error(`engineExport.rewrite for ${file} no longer matches: ${rule.find}`);
       content = Buffer.from(before.split(rule.find).join(rule.replace));
-    }
-    if (file === VIEWER_BRANDING_FILE) {
-      content = Buffer.from(viewerBrandingSource({ title: "Family tree", issuer: "family-tree" }));
     }
     const text = content.toString("utf8");
     if (!text.includes("\u0000")) {

@@ -4,7 +4,6 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
-import { getDeploymentStatus } from "./deploy-status.mjs";
 import { selectExecutableResearchAction } from "./research-actions.mjs";
 import { loadResearchStore } from "./research-store.mjs";
 import { researchAttemptsForQuestion } from "./research-question-state.mjs";
@@ -33,8 +32,7 @@ async function jsonCommand(script, args = []) {
 // it is opt-in with --performance; `npm run research:performance` remains the
 // dedicated diagnostic.
 export async function buildResearchSessionStatus({ questionId, scope = "main", includePerformance = false } = {}) {
-  const headSha = await currentHeadSha();
-  const [research, needsUser, performance, deployment] = await Promise.all([
+  const [research, needsUser, performance] = await Promise.all([
     jsonCommand("research-status.mjs", questionId
       ? ["--scope", scope, "--question", questionId, "--json"]
       : ["--scope", scope, "--next", "--json"]),
@@ -42,7 +40,6 @@ export async function buildResearchSessionStatus({ questionId, scope = "main", i
       ? ["--scope", scope, "--needs-user", "--all", "--json"]
       : ["--scope", scope, "--needs-user", "--json"]),
     includePerformance ? jsonCommand("analyze-codex-performance.mjs", ["--json"]) : null,
-    getDeploymentStatus(headSha, { cwd: PROJECT_ROOT }),
   ]);
   const selection = resolveSessionSelection(research, { questionId });
   const selectedId = selection.kind === "question" ? selection.id : null;
@@ -121,7 +118,6 @@ export async function buildResearchSessionStatus({ questionId, scope = "main", i
     },
     inbox: readInboxStatus(scope),
     performance: performance ? { sessionId: performance.sessionId, turnCount: performance.turnCount, context: performance.context, warnings: performance.warnings } : null,
-    deployment,
   };
 }
 
@@ -225,7 +221,6 @@ function printStatus(result) {
     console.log(`Performance: ${result.performance.turnCount} turn(s); ${result.performance.warnings.length} warning(s).`);
     for (const item of result.performance.warnings) console.log(`  ${item.severity.toUpperCase()} ${item.code}: ${item.message}`);
   } else console.log("Performance: no matching current rollout.");
-  console.log(`Deployment: ${result.deployment.coverage} — ${result.deployment.detail}`);
 }
 
 export function resolveSessionSelection(research, { questionId } = {}) {
@@ -260,15 +255,4 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
-}
-
-// deploy:main validates the staged tree in a temporary export that has no .git of its own; it
-// passes the exported HEAD in the environment so this status still records which commit it read.
-async function currentHeadSha() {
-  try {
-    return (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PROJECT_ROOT })).stdout.trim();
-  } catch (error) {
-    if (process.env.DEPLOY_MAIN_HEAD_SHA) return process.env.DEPLOY_MAIN_HEAD_SHA;
-    throw error;
-  }
 }

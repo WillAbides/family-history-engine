@@ -96,10 +96,8 @@ async function writeStaticRecord({ siteDir, archiveRoot, record, source, reading
   };
 
   record.fileUrl = write(`${record.id}${path.extname(archiveFile).toLowerCase()}`, original);
-  delete record.thumbnailUrl;
-  delete record.previewUrl;
   const isPdf = record.mediaType === "application/pdf";
-  // A PDF gets a thumbnail of its first page only, like the hosted viewer.
+  // A PDF gets a thumbnail of its first page only.
   const derivativeSources = isPdf
     ? { thumbnail: renderPdfFirstPage(sourcePath, record.id) }
     : record.mediaType.startsWith("image/") ? { thumbnail: original, preview: original } : {};
@@ -107,10 +105,7 @@ async function writeStaticRecord({ siteDir, archiveRoot, record, source, reading
     record[`${variant}Url`] = write(`${variant}.webp`, (await renderDerivative(input, variant)).data);
   }
 
-  if (!reading) {
-    delete record.readingsUrl;
-    return;
-  }
+  if (!reading) return;
   // A static server cannot outline a PDF passage on request, so each region
   // gets its own outlined copy.
   const regions = [];
