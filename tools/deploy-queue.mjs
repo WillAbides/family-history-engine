@@ -1,13 +1,7 @@
 // One deploy at a time.
 //
-// deploy:main builds and validates the exact tree it will commit, then commits and pushes it. If
-// another session's commit lands while that pass runs, the pass is thrown away and repeated on the
-// new HEAD. That was sound with one or two writers. On 19 Nov 2026 six sessions shared the
-// checkout while Gaming Mode held every agent tool on the machine to four cores between them: a
-// pass that takes two minutes alone took ten, three passes ran side by side, each one that
-// finished threw the other two away, and a deploy went from two minutes to between 8 and 45, with
-// up to four passes each. Running passes side by side gains nothing once they share the same
-// cores, and every repeated pass slows the ones still running.
+// deploy:main validates the exact tree it will commit. If another session commits during
+// validation, the deploy must start again on the new HEAD.
 //
 // So deploys queue. Each holds an exclusive kernel lock on a file in the Git directory from before
 // it reads HEAD until its push has landed; the next one starts on the HEAD that push produced and

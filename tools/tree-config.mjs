@@ -1,8 +1,8 @@
 // Per-tree configuration.
 //
-// The engine (tools/, lib/, app/, the viewer shell) is meant to serve any family
+// The engine (tools/, lib/, the viewer shell) is meant to serve any family
 // tree. Everything that belongs to one tree or one machine (its root people, its
-// research scopes, where its primary checkout and Desktop mirror live, how its
+// research scopes, where its primary checkout lives, how its
 // viewer is titled, which outward-facing helpers its owner has switched on) is
 // read from `tree.config.json` at the repository root instead of being written
 // into the code.
@@ -53,9 +53,6 @@ export function defaultTreeConfig() {
       // Absolute path of the one checkout allowed to write, commit and deploy.
       // null: whichever checkout the command runs in.
       primaryCheckout: null,
-      // Optional mirror of the working tree (e.g. a Windows Desktop copy).
-      // null: no mirror; `sync:win` is skipped.
-      desktopMirror: null,
       // Where encrypted source masters live outside Git. The
       // FAMILY_RECORD_ARCHIVE environment variable overrides it.
       recordArchive: null,
@@ -129,7 +126,7 @@ export function validateTreeConfig(config) {
     || (root.sideViewId !== undefined && (typeof root.sideViewId !== "string" || !SCOPE_ID.test(root.sideViewId))))) {
     errors.push("viewer.roots must be an array of { personId, name?, sideLabel?, sideViewId? }");
   }
-  for (const key of ["primaryCheckout", "desktopMirror", "recordArchive", "browserProfile"]) {
+  for (const key of ["primaryCheckout", "recordArchive", "browserProfile"]) {
     const value = config.paths?.[key];
     if (value !== null && value !== undefined && (typeof value !== "string" || !path.isAbsolute(value))) {
       errors.push(`paths.${key} must be an absolute path or null`);
@@ -177,10 +174,6 @@ export function researchScopes(config = loadTreeConfig()) {
 
 export function primaryCheckout(config = loadTreeConfig()) {
   return config.paths.primaryCheckout ? path.resolve(config.paths.primaryCheckout) : null;
-}
-
-export function desktopMirror(config = loadTreeConfig()) {
-  return config.paths.desktopMirror ? path.resolve(config.paths.desktopMirror) : null;
 }
 
 export function dormantScopes(config = loadTreeConfig()) {

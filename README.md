@@ -26,7 +26,8 @@ cd family-history-engine && npm ci
 node tools/tree-init.mjs --dir ../sample-family --id sample-family --title "Sample Family" --gedcom tools/fixtures/fixture-tree.ged
 cd ../sample-family && npm ci && npm run build
 node tools/check-new-tree.mjs        # ten checks, all should pass
-npx --yes serve .                    # then open the address it prints, at /index.html
+node tools/build-static-site.mjs
+npx --yes serve --listen tcp://127.0.0.1:3000 static-site
 ```
 
 Swap the fixture for your own GEDCOM to see your family. `npm run research:session:status` then shows the first research question the agent would take: checking an imported parent link against an original record.

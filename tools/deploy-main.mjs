@@ -249,7 +249,7 @@ async function main() {
   // one reads the HEAD it leaves and validates once instead of being thrown away by its commit.
   const queue = await enterDeployQueue(message);
   try {
-    await deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths }, queue);
+    await deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths });
   } finally {
     await queue.release();
   }
@@ -287,7 +287,7 @@ async function enterDeployQueue(message) {
 
 // The deploy itself, run while this process holds the queue. The queue is released as soon as
 // the push has landed.
-async function deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths }, queue) {
+async function deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths }) {
   // Another session moves the shared local main a moment before its push lands; wait (bounded)
   // for an in-flight push instead of refusing to start.
   let head = "";
@@ -353,7 +353,6 @@ async function deployInTurn({ message, docsOnly, isolated, paths, contents, reco
   if (generatedFiles.length) run("git", ["add", "--", ...generatedFiles]);
 
   run("npm", ["run", "site:check"]);
-  run("npm", ["run", "sync:win"]);
   assertReadyToCommit(generatedPaths);
   run("git", ["diff", "--cached", "--check"]);
   run("git", ["commit", "-m", message]);
@@ -459,7 +458,6 @@ function commitFromPaths(message, entries, { docsOnly, generatedPaths, contents:
     const refresh = generated.map((change) => change.file).filter((file) => !overridden.has(file) && (!dirtyBefore.has(file) || files.includes(file)));
     if (refresh.length) run("git", ["checkout", "HEAD", "--", ...refresh]);
 
-    if (!docsOnly) syncDesktopFromExport(exportDir);
     run("git", ["push", "--no-verify", "origin", "main"]);
     console.log(`Pushed ${sha} (paths mode: ${files.length} named file(s); tree ${committedTree.slice(0, 12)} ${docsOnly ? "committed as planning documents without regeneration" : "built and validated in a temporary export"}; the shared index and other sessions' files were not read).`);
   } finally {
@@ -551,7 +549,6 @@ function commitIsolated(message, generatedPaths) {
     const refresh = generated.map((change) => change.file).filter((file) => !foreignFiles.has(file));
     if (refresh.length) run("git", ["checkout", "HEAD", "--", ...refresh]);
 
-    syncDesktopFromExport(exportDir);
     run("git", ["push", "--no-verify", "origin", "main"]);
     console.log(`Pushed ${sha} (isolated: built and validated the exact committed tree ${exportTree.slice(0, 12)} in a temporary export; ${foreign.length} unrelated working-tree entr${foreign.length === 1 ? "y was" : "ies were"} left untouched).`);
   } finally {
@@ -621,36 +618,9 @@ function treeOfDirectory(directory, indexFile, seedIndex = path.join(root, ".git
   return tree.stdout.trim();
 }
 
-export function removeSymlink(link) {
-  let stat;
-  try {
-    stat = fs.lstatSync(link);
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  if (!stat.isSymbolicLink()) throw new Error(`Expected a symlink: ${link}`);
-  fs.unlinkSync(link);
-}
-
-// The Desktop mirror is a convenience copy; mirror the validated export, not
-// the shared working tree, and never fail the commit over it.
-function syncDesktopFromExport(exportDir) {
-  // The node_modules symlink is a build convenience; the mirror lists untracked files through
-  // git, which does not treat a symlink as the ignored directory, so drop it first.
-  removeSymlink(path.join(exportDir, "node_modules"));
-  const env = { ...process.env, GIT_DIR: path.join(root, ".git"), GIT_WORK_TREE: exportDir };
-  const result = spawnSync("node", [path.join(exportDir, "tools", "sync-desktop.mjs")], { cwd: exportDir, env, stdio: "inherit" });
-  if (result.status !== 0) {
-    console.log("isolated: Desktop mirror sync did not complete; the next full deploy:main (or npm run sync:win on a clean tree) will catch it up.");
-  }
-}
-
-// Planning documents only: no generator reads them, so nothing is rebuilt,
-// validated or synced, and the pre-push handoff gate (which would validate the
-// whole working tree, including other sessions' half-written work) is skipped
-// deliberately. The commit is re-checked after the fact so that only
-// allowlisted markdown can ever leave through this path.
+// No generator reads planning documents. Skip the build and pre-push gate
+// rather than validating other sessions' unfinished work. Recheck the commit
+// before pushing so only allowlisted markdown leaves through this path.
 function commitDocsOnly(message) {
   const staged = assertDocsOnlyStaged(status());
   console.log(`docs-only: committing ${staged.length} planning document(s); other sessions' unstaged work is left in place.`);
@@ -660,7 +630,7 @@ function commitDocsOnly(message) {
   const committed = requireOutput("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean);
   assertCommitIsDocsOnly(committed);
   run("git", ["push", "--no-verify", "origin", "main"]);
-  console.log(`Pushed ${sha} (docs-only: build, site:check, sync:win and the pre-push gate were skipped because every committed path is a planning document; the Desktop mirror receives these files at the next full deploy:main).`);
+  console.log(`Pushed ${sha} (docs-only: skipped the build, site:check and pre-push gate because every committed path is a planning document).`);
 }
 
 function assertReadyToCommit(generatedPaths) {
@@ -689,8 +659,7 @@ function runIn(cwd, command, args, env) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status} in the isolated export.`);
 }
 
-// spawnSync's default 1 MiB stdout cap is below the repository's file list
-// (see tools/sync-desktop.mjs); listings and status output must never hit it.
+// Large trees can exceed spawnSync's default 1 MiB stdout cap for Git listings.
 const gitOutputMaxBuffer = 256 * 1024 * 1024;
 
 function requireOutput(command, args) {

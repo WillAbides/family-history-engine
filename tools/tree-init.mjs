@@ -54,11 +54,10 @@ export function treeConfigFor({ id, title, rootPersonIds = [], primaryCheckout =
     store: { schemaVersion: STORE_SCHEMA_VERSION },
     tree: { id, title, rootPersonIds, homePersonIds: [] },
     scopes: { default: "main", additional: [], dormant: [] },
-    paths: { primaryCheckout, desktopMirror: null, recordArchive: null },
+    paths: { primaryCheckout, recordArchive: null },
     viewer: { title: `${title} Tree`, shortTitle: title, subtitle: `${title} history`, requireFlags: false },
     vercel: { scope: null },
-    consentsFile: "consents.json",
-    engineBoundary: { terms: [], baselineFile: "tree/engine-boundary-baseline.json" }
+    consentsFile: "consents.json"
   };
 }
 

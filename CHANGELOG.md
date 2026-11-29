@@ -1,9 +1,10 @@
 # Changelog
 
-The first heading is the version `npm run engine:release` publishes. Upgrade a tree with `npm run tree:upgrade -- --ref v<version>`.
+Upgrade a tree to a tagged version with `npm run tree:upgrade -- --ref v<version>`.
 
 ## Unreleased
 
+- Trees no longer export or release the public engine. Research and deployment no longer depend on model evaluations, Codex performance diagnostics, worktree reports, or Windows game monitoring, viewer benchmarks and Desktop mirroring.
 - The hosted, passphrase-gated viewer (Next.js on Vercel) is gone. Share the viewer as a static site (`npm run site:static`). Also gone: `site:stage`, `site:build`, `site:dev`, `site:dev:local`, `deploy:status`, `auth:hash`, `tree:branding`, `deploy:main --wait` and the `next`, `react`, `react-dom` and `jose` dependencies. Approved records still go to Vercel Blob.
 - Upgrading removes `app/`, `middleware.js`, `next.config.mjs` and `vercel.json` from a tree. Delete `lib/viewer-branding.js` and any `.next/`, `.viewer-server/` or `public/tree/` folders yourself.
 
