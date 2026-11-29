@@ -29,6 +29,8 @@ script/build
 
 `node tools/gedcom-import.mjs --file <file.ged>` imports into an existing, near-empty tree the same way. With `--gedcom`, every person, name, life event, place and parent link in the file becomes a **candidate** assertion backed by a single family-statement source for the file. The importer opens one research question per imported parent link, so the agent's first job is to check the imported tree against original records. Nothing imported is treated as proven.
 
+For a tree started from a GEDCOM, the **Everyone** map shows the root person's siblings beside them without repeating their shared ancestors. **Ancestors only** shows just the root and their direct ancestors. These views are saved in `evidence/research/tree-presentation.json`. Upgrading the engine leaves an existing tree's views unchanged.
+
 Then:
 
 1. Set `tree.rootPersonIds` to the people whose ancestry the tree follows (the import picks the first person in the file; check it).
