@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+node tools/build-research-system.mjs --write
+node tools/build-research-current-state.mjs
+node tools/build-family-data.mjs --write
+exec node tools/layout-visual-tree.mjs --write

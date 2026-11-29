@@ -18,13 +18,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: script/bootstrap
       - name: Engine tests
-        run: |
-          npm run engine:test
-          npm run research:test
-          npm run site:test
-          node --test tools/local-browser.test.mjs
+        run: script/test
       - name: Local browser backend (headless Chrome on Linux)
         run: |
           node tools/local-browser.mjs start --headless
@@ -34,12 +30,10 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
-          node tools/tree-init.mjs --dir "$RUNNER_TEMP/fixture-tree" --id fixture-family --title "Fixture Family" --gedcom tools/fixtures/fixture-tree.ged --link-node-modules
+          script/tree-init --dir "$RUNNER_TEMP/fixture-tree" --id fixture-family --title "Fixture Family" --gedcom tools/fixtures/fixture-tree.ged --link-node-modules
       - name: Build and check the tree
         working-directory: ${{ runner.temp }}/fixture-tree
         run: |
-          npm run build
-          node tools/check-new-tree.mjs
-          npm run data:check
-          npm run tree:check:full
-          node tools/build-static-site.mjs --out "$RUNNER_TEMP/static-site"
+          script/build
+          script/check-new-tree
+          script/site --out "$RUNNER_TEMP/static-site"

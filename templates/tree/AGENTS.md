@@ -2,6 +2,8 @@
 
 These rules apply to every agent working on this family tree. `GOAL.md` says what the work is for; `DECISIONS.md` records this tree's own choices and authorizations. Where they conflict, this file and `DECISIONS.md` win.
 
+Use `script/build`, `script/check`, and `script/test` for the common build and validation workflows. Use npm command aliases only for specialized tools without a `script/` entrypoint.
+
 ## Writing and publishing
 
 - Write, commit and deploy only from the primary checkout named by `paths.primaryCheckout` in `tree.config.json` (any checkout when it is unset), on branch `main`, current with `origin/main`. Never write from an alternate clone or worktree, never reset or discard work you did not make, never force-push.

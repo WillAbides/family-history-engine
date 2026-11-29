@@ -22,7 +22,7 @@ import { buildExtractionCampaign } from "./extraction-store.mjs";
 
 // Engine paths copied into a new tree. Everything else in this repository is
 // this tree's own data or history.
-export const ENGINE_COPY_PATHS = ["tools", "lib", "assets", "index.html", "package.json", "package-lock.json", "favicon.svg", ".gitignore", "TREE-SETUP.md", "templates"];
+export const ENGINE_COPY_PATHS = ["tools", "lib", "assets", "script", "index.html", "package.json", "package-lock.json", "favicon.svg", ".gitignore", "TREE-SETUP.md", "templates"];
 // Tree-specific material inside those paths that must not travel.
 export const ENGINE_COPY_EXCLUDES = [/^tools\/migrations\//];
 
@@ -60,7 +60,7 @@ export function treeConfigFor({ id, title, rootPersonIds = [], primaryCheckout =
   };
 }
 
-// The minimal canonical store a fresh tree needs before `npm run build`.
+// The minimal canonical store a fresh tree needs before `script/build`.
 export function emptyStore({ title, rootPersonIds }) {
   return {
     "evidence/research/branches.json": { schemaVersion: 1, branches: [{ id: BRANCH_ID, title, currentStateFile: `evidence/research/${BRANCH_ID}/README.md`, priority: 1 }] },
@@ -120,7 +120,7 @@ export function initTree({ dir, id, title, gedcom = null, linkNodeModules = fals
   for (const file of engineFiles(root, ref)) {
     const to = path.join(target, file);
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, committedFile(root, ref, file));
+    fs.writeFileSync(to, committedFile(root, ref, file), { mode: file.startsWith("script/") ? 0o755 : 0o666 });
   }
   for (const name of ["AGENTS.md", "GOAL.md", "DECISIONS.md"]) {
     const committed = path.join(target, "templates", "tree", name);
