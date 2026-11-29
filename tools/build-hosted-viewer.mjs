@@ -157,6 +157,7 @@ const runtimeFiles = [
   "app/viewer.css",
   "lib/viewer-auth.js",
   "lib/viewer-blob-delivery.js",
+  "lib/viewer-local-delivery.js",
   "lib/viewer-branding.js",
   "lib/viewer-password.js",
   "lib/viewer-pdf-annotations.js",

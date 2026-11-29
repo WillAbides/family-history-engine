@@ -1,10 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Readable } from "node:stream";
 import privateRecords from "../../../../.viewer-server/records.json";
 import readings from "../../../../.viewer-server/readings.json";
 import { annotatePdf } from "../../../../lib/viewer-pdf-annotations.js";
 import { COOKIE_NAME, verifySessionToken } from "../../../../lib/viewer-auth.js";
+import { localRecordArchive, openLocalRecord } from "../../../../lib/viewer-local-delivery.js";
 import {
   createPrivateBlobReadUrl,
   readPrivateBlob,
+  recordVariantNames,
   resolvePrivateRecordVariant,
   thumbnailBrowserCacheControl
 } from "../../../../lib/viewer-blob-delivery.js";
@@ -23,6 +28,9 @@ export async function GET(request, { params }) {
   if (!record) return response("Record not found", 404);
 
   const variant = new URL(request.url).searchParams.get("variant") || "original";
+  if (!recordVariantNames.includes(variant)) return response("Invalid record variant", 400);
+  const archive = localRecordArchive(process.env);
+  if (archive) return localResponse(request, record, variant, archive);
   const resolved = resolvePrivateRecordVariant(record, variant);
   if (resolved.status === "invalid") return response("Invalid record variant", 400);
   if (resolved.status === "missing") return response("Record preview not found", 404);
@@ -34,7 +42,14 @@ export async function GET(request, { params }) {
   // Keep PDFs on our authenticated origin. Blob's restrictive document CSP
   // can block the browser's PDF reader even when Content-Disposition is inline.
   if (resolved.mediaType === "application/pdf") {
-    return pdfResponse(request, recordId, resolved);
+    let result;
+    try {
+      result = await readPrivateBlob(resolved.pathname);
+    } catch {
+      return response("Record storage unavailable", 503);
+    }
+    if (!result) return response("Record not found", 404);
+    return pdfResponse(request, recordId, result);
   }
 
   let signedUrl;
@@ -50,14 +65,7 @@ export async function GET(request, { params }) {
   });
 }
 
-async function pdfResponse(request, recordId, resolved) {
-  let result;
-  try {
-    result = await readPrivateBlob(resolved.pathname);
-  } catch {
-    return response("Record storage unavailable", 503);
-  }
-  if (!result) return response("Record not found", 404);
+async function pdfResponse(request, recordId, result) {
   const download = new URL(request.url).searchParams.get("download") === "1";
   const annotated = new URL(request.url).searchParams.get("annotated") === "1";
   let body = result.stream;
@@ -66,7 +74,10 @@ async function pdfResponse(request, recordId, resolved) {
     const available = Object.hasOwn(readings, recordId) ? readings[recordId].regions : [];
     const regionId = new URL(request.url).searchParams.get("region");
     const regions = regionId ? available.filter(region => region.id === regionId) : available;
-    if (!regions?.length) return response("Annotated copy not available", 404);
+    if (!regions?.length) {
+      await result.stream.cancel();
+      return response("Annotated copy not available", 404);
+    }
     try {
       body = await annotatePdf(await new Response(result.stream).arrayBuffer(), regions);
       size = body.length;
@@ -109,6 +120,32 @@ async function thumbnailResponse(request, resolved) {
       ...cacheHeaders,
       "Content-Type": resolved.mediaType || result.blob.contentType,
       "Content-Length": String(result.blob.size)
+    })
+  });
+}
+
+function localResponse(request, record, variant, archive) {
+  if (variant !== "original") return response("Record preview not found", 404);
+  let file;
+  try {
+    file = openLocalRecord(record, archive);
+  } catch (error) {
+    console.error("Local record archive unavailable:", error);
+    return response("Record storage unavailable", 503);
+  }
+  if (!file) return response("Record not found in the local archive", 404);
+  const stream = Readable.toWeb(fs.createReadStream(null, { fd: file.fd }));
+  if (record.mediaType === "application/pdf") {
+    return pdfResponse(request, record.id, { stream, blob: { size: file.size } });
+  }
+  const download = new URL(request.url).searchParams.get("download") === "1";
+  const extension = path.extname(record.archiveFile);
+  return new Response(stream, {
+    status: 200,
+    headers: privateHeaders({
+      "Content-Type": record.mediaType,
+      "Content-Length": String(file.size),
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${encodeURIComponent(record.id + extension)}"`
     })
   });
 }

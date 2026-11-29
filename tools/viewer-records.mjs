@@ -66,6 +66,7 @@ export function projectViewerRecords(
       id: record.id,
       mediaType: record.mediaType,
       blobPath: record.viewer.blobPath,
+      ...(record.archivePath ? { archiveFile: record.archivePath.split("/").at(-1) } : {}),
       ...(delivery ? {
         variants: Object.fromEntries(["thumbnail", "preview"]
           .filter((variant) => delivery[variant])

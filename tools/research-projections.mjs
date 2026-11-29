@@ -244,7 +244,7 @@ function projectPlaces(rows, local, context) {
 function eventProjection(assertion, context) {
   return {
     type: assertion.claim.eventType,
-    date: assertion.claim.dateText,
+    date: assertion.claim.dateText || "Undated",
     proof: proofProjection(assertion, context)
   };
 }

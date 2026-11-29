@@ -18,13 +18,33 @@ export const REGISTRY_FILES = Object.freeze([
   { path: "evidence/subscription-records-queue.json", lists: [["targets", "id"]] },
   { path: "evidence/record-recovery-queue.json", lists: [["targets", "id"]] },
   { path: "evidence/viewer-blob-inventory.json", lists: [["records", "id"]] },
-  { path: "evidence/extraction/campaigns/master-reread-2026-07-28.json", lists: [["records", "recordId"]], campaign: true },
   { path: "evidence/research/unrecorded-kinship-baseline.json", kinship: true },
 ]);
 
-export const REGISTRY_PATHS = Object.freeze(REGISTRY_FILES.map((registry) => registry.path));
+export function isRegistryPath(file) {
+  return REGISTRY_FILES.some((registry) => registry.path === file)
+    || (file.startsWith("evidence/extraction/campaigns/") && file.endsWith(".json"));
+}
 
 const serialize = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+function registryFiles(readHead, readWork) {
+  const paths = new Set();
+  for (const read of [readHead, readWork]) {
+    const text = read("evidence/extraction/store.json");
+    if (text == null) continue;
+    const descriptor = JSON.parse(text);
+    const file = descriptor.activeCampaignFile;
+    if (descriptor.schemaVersion !== 1 || typeof file !== "string"
+      || !file.startsWith("campaigns/") || !file.endsWith(".json")
+      || file.includes("\\") || path.posix.normalize(file) !== file) {
+      throw new Error("Invalid active extraction campaign path in evidence/extraction/store.json");
+    }
+    paths.add(`evidence/extraction/${file}`);
+  }
+  const campaigns = [...paths].map((file) => ({ path: file, lists: [["records", "recordId"]], campaign: true }));
+  return [...REGISTRY_FILES.slice(0, -1), ...campaigns, REGISTRY_FILES.at(-1)];
+}
 
 // Merge the named rows of one list: rows present in both are replaced in place, rows only in
 // the working tree are inserted after their nearest working-tree predecessor that is already
@@ -97,20 +117,32 @@ export function registryOverrides(ids, { readHead, readWork, outDir }) {
   const seen = new Set();
   const overrides = [];
   let mergedManifest = null;
-  for (const registry of REGISTRY_FILES) {
-    const headText = readHead(registry.path);
+  for (const registry of registryFiles(readHead, readWork)) {
     const workText = readWork(registry.path);
-    if (headText == null || workText == null) continue;
-    const head = JSON.parse(headText);
+    if (workText == null) continue;
+    const savedHead = readHead(registry.path);
     const work = JSON.parse(workText);
+    const empty = registry.kinship
+      ? { ...work, sourceIds: [], reasons: {} }
+      : { ...work, ...Object.fromEntries(registry.lists.map(([list]) => [list, []])) };
+    const headText = savedHead ?? serialize(empty);
+    const head = JSON.parse(headText);
+    let touchesNewRegistry = false;
     for (const id of wanted) {
       if (registry.kinship) {
-        if ((work.sourceIds || []).includes(id) || (head.sourceIds || []).includes(id)) seen.add(id);
+        if ((work.sourceIds || []).includes(id) || (head.sourceIds || []).includes(id)
+          || Object.hasOwn(work.reasons || {}, id) || Object.hasOwn(head.reasons || {}, id)) seen.add(id);
+        if ((work.sourceIds || []).includes(id) || Object.hasOwn(work.reasons || {}, id)) touchesNewRegistry = true;
         continue;
       }
       for (const [list, key] of registry.lists) {
         if ((work[list] || []).some((row) => row[key] === id) || (head[list] || []).some((row) => row[key] === id)) seen.add(id);
+        if ((work[list] || []).some((row) => row[key] === id)) touchesNewRegistry = true;
       }
+    }
+    if (savedHead == null && !touchesNewRegistry) {
+      if (registry.path === "evidence/records-manifest.json") mergedManifest = head;
+      continue;
     }
     const text = mergeRegistryText(registry, headText, workText, wanted, { mergedManifest });
     if (registry.path === "evidence/records-manifest.json") mergedManifest = JSON.parse(text ?? headText);

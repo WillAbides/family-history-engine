@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { REGISTRY_FILES, mergeRows, mergeRegistryText, registryOverrides } from "./registry-rows.mjs";
+import { REGISTRY_FILES, isRegistryPath, mergeRows, mergeRegistryText, registryOverrides } from "./registry-rows.mjs";
 import { manifestRecordDigest } from "./extraction-store.mjs";
 
 const text = (value) => `${JSON.stringify(value, null, 2)}\n`;
@@ -37,7 +37,8 @@ test("the campaign snapshot is recomputed from the merged manifest, not the work
   const mergedManifest = { schemaVersion: 1, records: [{ id: "a", sha256: "1" }, { id: "mine", sha256: "2" }] };
   const head = { schemaVersion: 1, currentSnapshot: { capturedAt: "2026-11-18", recordCount: 1, manifestDigest: manifestRecordDigest(headManifest.records) }, records: [{ recordId: "a" }] };
   const work = { schemaVersion: 1, currentSnapshot: { capturedAt: "2026-11-19", recordCount: 3, manifestDigest: "peer" }, records: [{ recordId: "a" }, { recordId: "mine" }, { recordId: "peer" }] };
-  const merged = JSON.parse(mergeRegistryText(registry("evidence/extraction/campaigns/master-reread-2026-07-28.json"), text(head), text(work), ["mine"], { mergedManifest }));
+  const campaign = { lists: [["records", "recordId"]], campaign: true };
+  const merged = JSON.parse(mergeRegistryText(campaign, text(head), text(work), ["mine"], { mergedManifest }));
   assert.deepEqual(merged.records.map((row) => row.recordId), ["a", "mine"]);
   assert.equal(merged.currentSnapshot.recordCount, 2);
   assert.equal(merged.currentSnapshot.manifestDigest, manifestRecordDigest(mergedManifest.records));
@@ -53,6 +54,10 @@ test("kinship baseline merges only the named reasons and source ids", () => {
 
 test("registryOverrides writes merged files for touched registries and rejects unknown ids", () => {
   const files = {
+    "evidence/extraction/store.json": [
+      { schemaVersion: 1, activeCampaignFile: "campaigns/master-reread-2026-07-28.json" },
+      { schemaVersion: 1, activeCampaignFile: "campaigns/master-reread-2026-07-28.json" }
+    ],
     "evidence/records-manifest.json": [{ schemaVersion: 1, records: [{ id: "a", sha256: "1" }] }, { schemaVersion: 1, records: [{ id: "a", sha256: "1" }, { id: "mine", sha256: "2" }, { id: "peer", sha256: "3" }] }],
     "evidence/subscription-records-queue.json": [{ schemaVersion: 1, targets: [] }, { schemaVersion: 1, targets: [{ id: "peer" }] }],
     "evidence/extraction/campaigns/master-reread-2026-07-28.json": [{ schemaVersion: 1, currentSnapshot: {}, records: [{ recordId: "a" }] }, { schemaVersion: 1, currentSnapshot: { capturedAt: "d" }, records: [{ recordId: "a" }, { recordId: "mine" }, { recordId: "peer" }] }],
@@ -67,6 +72,74 @@ test("registryOverrides writes merged files for touched registries and rejects u
     const campaign = JSON.parse(fs.readFileSync(overrides[1].source, "utf8"));
     assert.equal(campaign.currentSnapshot.recordCount, 2);
     assert.throws(() => registryOverrides(["typo"], io), /found in no registry file: typo/);
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("new registries include only named rows, without creating unrelated registries", () => {
+  const manifestPath = "evidence/records-manifest.json";
+  const campaignPath = "evidence/extraction/campaigns/master-reread-2026-07-28.json";
+  const queuePath = "evidence/subscription-records-queue.json";
+  const work = {
+    "evidence/extraction/store.json": { schemaVersion: 1, activeCampaignFile: "campaigns/master-reread-2026-07-28.json" },
+    [manifestPath]: { schemaVersion: 1, records: [{ id: "mine", sha256: "2" }, { id: "peer", sha256: "3" }] },
+    [campaignPath]: { schemaVersion: 1, id: "campaign", currentSnapshot: { capturedAt: "d" }, records: [{ recordId: "mine" }, { recordId: "peer" }] },
+    [queuePath]: { schemaVersion: 1, targets: [{ id: "peer" }] }
+  };
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "registry-rows-test-"));
+  try {
+    const io = { readHead: () => null, readWork: (file) => work[file] ? text(work[file]) : null, outDir };
+    const overrides = registryOverrides(["mine"], io);
+    assert.deepEqual(overrides.map((override) => override.path), [manifestPath, campaignPath]);
+    const manifest = JSON.parse(fs.readFileSync(overrides[0].source, "utf8"));
+    const campaign = JSON.parse(fs.readFileSync(overrides[1].source, "utf8"));
+    assert.deepEqual(manifest.records.map((row) => row.id), ["mine"]);
+    assert.deepEqual(campaign.records.map((row) => row.recordId), ["mine"]);
+    assert.equal(campaign.currentSnapshot.recordCount, 1);
+    assert.equal(campaign.currentSnapshot.manifestDigest, manifestRecordDigest(manifest.records));
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("registry row commits follow the tree's active extraction campaign", () => {
+  const campaignPath = "evidence/extraction/campaigns/source-reread.json";
+  const work = {
+    "evidence/extraction/store.json": { schemaVersion: 1, activeCampaignId: "source-reread", activeCampaignFile: "campaigns/source-reread.json" },
+    "evidence/records-manifest.json": { schemaVersion: 1, records: [{ id: "mine", sha256: "2" }] },
+    [campaignPath]: { schemaVersion: 1, currentSnapshot: {}, records: [{ recordId: "mine" }] }
+  };
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "registry-rows-test-"));
+  try {
+    const io = { readHead: () => null, readWork: (file) => work[file] ? text(work[file]) : null, outDir };
+    const overrides = registryOverrides(["mine"], io);
+    assert.ok(overrides.some((override) => override.path === campaignPath));
+    work["evidence/extraction/store.json"].activeCampaignFile = "../outside.json";
+    assert.throws(() => registryOverrides(["mine"], io), /campaign/);
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("campaign files are protected as registries regardless of campaign name", () => {
+  assert.equal(isRegistryPath("evidence/extraction/campaigns/source-reread.json"), true);
+  assert.equal(isRegistryPath("evidence/extraction/store.json"), false);
+});
+
+test("a new kinship baseline includes only named reasons", () => {
+  const baseline = "evidence/research/unrecorded-kinship-baseline.json";
+  const work = { schemaVersion: 1, sourceIds: [], reasons: { mine: "why", peer: "other" } };
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "registry-rows-test-"));
+  try {
+    const overrides = registryOverrides(["mine"], {
+      readHead: () => null,
+      readWork: (file) => file === baseline ? text(work) : null,
+      outDir
+    });
+    assert.deepEqual(JSON.parse(fs.readFileSync(overrides[0].source, "utf8")), {
+      schemaVersion: 1, sourceIds: [], reasons: { mine: "why" }
+    });
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }

@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { defaultQueueWaitMs, joinDeployQueue } from "./deploy-queue.mjs";
 import { getDeploymentStatus } from "./deploy-status.mjs";
-import { REGISTRY_PATHS, registryOverrides, scratchDirectory } from "./registry-rows.mjs";
+import { isRegistryPath, registryOverrides, scratchDirectory } from "./registry-rows.mjs";
 import { primaryCheckout } from "./tree-config.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -426,11 +426,6 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
 // tree is built and validated in a temporary export exactly as in isolated mode and the commit
 // is written with commit-tree/update-ref so no hook or index-wide operation runs.
 function commitFromPaths(message, entries, { docsOnly, generatedPaths, contents: explicitContents = [], records = [] }) {
-  const named = [...entries, ...explicitContents.map((override) => override.path)];
-  const registryNamed = named.filter((entry) => REGISTRY_PATHS.includes(entry));
-  if (records.length && registryNamed.length) {
-    throw new Error(`--records commits the registry rows itself; drop these from --paths/--content: ${registryNamed.join(", ")}`);
-  }
   let rowScratch = null;
   const files = expandPathEntries(entries, {
     isDirectory: (entry) => fs.existsSync(path.join(root, entry)) && fs.statSync(path.join(root, entry)).isDirectory(),
@@ -438,6 +433,10 @@ function commitFromPaths(message, entries, { docsOnly, generatedPaths, contents:
     listDirectory: (entry) => requireBuffer("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", entry]).toString("utf8").split("\0").filter(Boolean),
     isTracked: (entry) => spawnSync("git", ["cat-file", "-e", `HEAD:${entry}`], { cwd: root, stdio: "ignore" }).status === 0
   });
+  const registryNamed = [...files, ...explicitContents.map((override) => override.path)].filter(isRegistryPath);
+  if (records.length && registryNamed.length) {
+    throw new Error(`--records commits the registry rows itself; drop these from --paths/--content: ${registryNamed.join(", ")}`);
+  }
   if (docsOnly) {
     const foreign = files.filter((file) => !isDocsOnlyPath(file));
     if (foreign.length) throw new Error(`--docs-only accepts only markdown under ${docsOnlyPrefixes.join(", ")}:\n${foreign.map((file) => `- ${file}`).join("\n")}`);
@@ -677,12 +676,24 @@ function treeOfDirectory(directory, indexFile, seedIndex = path.join(root, ".git
   return tree.stdout.trim();
 }
 
+export function removeSymlink(link) {
+  let stat;
+  try {
+    stat = fs.lstatSync(link);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if (!stat.isSymbolicLink()) throw new Error(`Expected a symlink: ${link}`);
+  fs.unlinkSync(link);
+}
+
 // The Desktop mirror is a convenience copy; mirror the validated export, not
 // the shared working tree, and never fail the commit over it.
 function syncDesktopFromExport(exportDir) {
   // The node_modules symlink is a build convenience; the mirror lists untracked files through
   // git, which does not treat a symlink as the ignored directory, so drop it first.
-  fs.rmSync(path.join(exportDir, "node_modules"), { force: true });
+  removeSymlink(path.join(exportDir, "node_modules"));
   const env = { ...process.env, GIT_DIR: path.join(root, ".git"), GIT_WORK_TREE: exportDir };
   const result = spawnSync("node", [path.join(exportDir, "tools", "sync-desktop.mjs")], { cwd: exportDir, env, stdio: "inherit" });
   if (result.status !== 0) {

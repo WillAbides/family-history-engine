@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { childValue, children, indexRecords, parseGedcom, parseName } from "./gedcom.mjs";
-import { countryCodes, placeCountries } from "./place-labels.mjs";
+import { countryCodes, placeCountries, usStateCodes, validatePlaceRow } from "./place-labels.mjs";
 
 const EVENT_TYPES = { BIRT: "birth", CHR: "baptism", BAPM: "baptism", DEAT: "death", BURI: "burial" };
 const PLACE_ROLES = { birth: "birthplace", baptism: "baptism-place", death: "death-place", burial: "burial-place" };
@@ -45,6 +45,24 @@ function countryOf(place) {
   const aliases = { USA: "United States", "United States of America": "United States", US: "United States", UK: null };
   const country = Object.hasOwn(aliases, last) ? aliases[last] : last;
   return country && (placeCountries.has(country) || extraCountries.has(country)) ? country : null;
+}
+
+function placeRowFields(place) {
+  const country = countryOf(place);
+  if (!country) return null;
+  let rest = String(place).split(",").map((part) => part.trim()).filter(Boolean).slice(0, -1);
+  const fields = { country };
+  if (country === "United States") {
+    if (!usStateCodes.has(rest.at(-1))) return fields;
+    fields.state = rest.at(-1);
+    rest = rest.slice(0, -1);
+  }
+  if (rest.length < 2) return fields;
+  const named = { name: rest[0], ...fields };
+  // Extra countries are configured after import, so validate the locality using
+  // an already configured non-U.S. country.
+  const validationRow = { ...named, country: country === "United States" ? country : "England", assertionIds: ["place"] };
+  return validatePlaceRow(validationRow).length ? fields : named;
 }
 
 function evidence(sourceId, rationale) {
@@ -117,12 +135,13 @@ export function planImport(text, { fileName = "family.ged", branchId = "imported
         if (assertions.some((assertion) => assertion.id === eventId)) continue;
         assertions.push(candidate(eventId, { kind: "event", subjectType: "person", subjectId: personId, eventType, ...(dateText ? { dateText } : {}), ...(place ? { place } : {}) }, `The imported tree records ${display}'s ${eventType}${dateText ? ` ${dateText}` : ""}${place ? ` at ${place}` : ""}.`, sourceId));
         detailAssertionIds.push(eventId);
-        const country = countryOf(place);
+        const fields = placeRowFields(place);
+        const country = fields?.country;
         if (place && country) {
           const placeId = `assert-${personId}-place-${PLACE_ROLES[eventType]}`;
           if (!assertions.some((assertion) => assertion.id === placeId)) {
             assertions.push(candidate(placeId, { kind: "place-association", personId, value: place, placeRole: PLACE_ROLES[eventType] }, `The imported tree places ${display}'s ${eventType} at ${place}.`, sourceId));
-            placeRows.push({ assertionIds: [placeId], country });
+            placeRows.push({ assertionIds: [placeId], ...fields });
           }
           if (!origin && (eventType === "birth" || eventType === "baptism")) origin = country;
         }

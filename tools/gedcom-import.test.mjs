@@ -17,6 +17,31 @@ test("GEDCOM dates become store date text", () => {
   assert.equal(slugify("Ännchen O'Brien-Smith"), "annchen-o-brien-smith");
 });
 
+test("imported place rows preserve unambiguous localities and U.S. states", () => {
+  const places = [
+    ["San Angelo, Tom Green County, Texas, United States of America", { name: "San Angelo", state: "Texas", country: "United States" }],
+    [", Buncombe, North Carolina, USA", { state: "North Carolina", country: "United States" }],
+    ["Brown, Texas, United States", { state: "Texas", country: "United States" }],
+    ["Texas, USA", { state: "Texas", country: "United States" }],
+    ["USA", { country: "United States" }],
+    ["Torreón, Coahuila, Mexico", { name: "Torreón", country: "Mexico" }],
+    ["Chihuahua, Mexico", { country: "Mexico" }],
+    ["Somewhere, Atlantis", null]
+  ];
+  for (const [place, expected] of places) {
+    const gedcom = `0 @I1@ INDI\n1 NAME Example /Person/\n1 BIRT\n2 PLAC ${place}\n0 TRLR\n`;
+    const person = planImport(gedcom, { countries: ["Mexico"] }).people[0];
+    const row = person.presentation.placeRows[0];
+    if (!expected) {
+      assert.equal(row, undefined, place);
+      continue;
+    }
+    const { assertionIds, ...fields } = row;
+    assert.deepEqual(fields, expected, place);
+    assert.ok(person.assertions.some((assertion) => assertion.id === assertionIds[0] && assertion.claim.value === place));
+  }
+});
+
 test("the fixture imports as candidate leads with one bridge question per child", () => {
   const plan = planImport(fixture, { fileName: "fixture-tree.ged", today: "2026-11-19", treeAddedAt: "2026-11-19T12:00:00+00:00" });
   assert.equal(plan.people.length, 31);
