@@ -2,10 +2,10 @@
 // Validation gate inside the records:publish:* chains.
 //
 // An unscoped publish runs the full `npm run data:check`, as before. A scoped publish
-// (PUBLISH_TARGET_IDS set) validates only the records it will upload: their canonical target,
+// (PUBLISH_TARGET_IDS set) validates only the records it will publish: their canonical target,
 // source and manifest row must exist, agree on the archived master and carry verified people.
 // The whole tree is validated where it belongs, in deploy:main's isolated export of the commit,
-// so another session's half-written canonical files no longer stop this session's upload.
+// so another session's half-written canonical files no longer stop this session's publication.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";

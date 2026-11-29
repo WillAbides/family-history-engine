@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -11,7 +10,7 @@ import {
   validateResearchAction
 } from "./research-actions.mjs";
 import { resolveSessionSelection } from "./research-session-status.mjs";
-import { loadResearchStore, projectRoot } from "./research-store.mjs";
+import { createResearchTree } from "./fixtures/research-tree.mjs";
 
 test("research actions use one explicit executable status", () => {
   assert.deepEqual(researchActionStatuses, ["ready", "gated", "blocked", "completed", "retired"]);
@@ -160,10 +159,11 @@ test("session selection never falls back to the first open question", () => {
   });
 });
 
-test("canonical questions contain only validated lifecycle states", () => {
-  const store = loadResearchStore();
-  for (const question of store.questions) {
-    for (const action of question.actions || []) {
+test("imported questions contain valid actions and the selected work is executable", async () => {
+  const { runStatus, questions, questionId } = createResearchTree();
+  for (const question of questions) {
+    assert.ok(question.actions.length, question.id);
+    for (const action of question.actions) {
       assert.deepEqual(validateResearchAction(action, {
         questionId: question.id,
         questionStatus: question.status
@@ -171,40 +171,9 @@ test("canonical questions contain only validated lifecycle states", () => {
     }
   }
 
-  const status = JSON.parse(execFileSync(
-    process.execPath,
-    ["tools/research-status.mjs", "--json"],
-    { cwd: projectRoot, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
-  ));
-  if (status.nextKind === "question") {
-    const ownedAcquisition = (status.next.acquisition || []).find((target) =>
-      target.state === "actionable" && target.researchRole === "proof-blocking");
-    assert.ok(status.next.actions.some(isResearchActionExecutable)
-      || status.next.triageAction?.derived || ownedAcquisition);
-    if (ownedAcquisition) {
-      assert.ok(status.actionableAcquisitions.some((target) =>
-        target.id === ownedAcquisition.id && target.state === "actionable"
-        && target.researchRole === "proof-blocking"
-        && target.questionIds.includes(status.next.id)));
-    }
-  } else if (status.nextKind === "source-review") {
-    assert.equal(status.next.researchScope, "main");
-    assert.ok(status.next.records.length > 0 && status.next.records.length <= 20);
-    assert.ok(status.next.records.every((record) => record.researchScope === "main" && record.state));
-  } else if (status.nextKind === "acquisition") {
-    assert.equal(status.next.state, "actionable");
-  } else if (status.nextKind === "origin-gap") {
-    assert.ok(status.next.personId);
-    assert.equal(status.next.uncovered, true);
-  } else if (["closure-review", "reopen-trigger"].includes(status.nextKind)) {
-    assert.ok(status.next.questionId);
-    assert.equal(status.next.action?.derived, true);
-  } else if (status.nextKind === "route-discovery") {
-    assert.ok(status.next.targetId);
-    assert.equal(status.next.action?.derived, true);
-  } else {
-    assert.ok(status.noSelection?.reasonCode);
-    assert.ok(status.noSelection?.resume);
-  }
-  assert.equal(status.next ? status.noSelection : null, null);
+  const status = JSON.parse(await runStatus(["--json"]));
+  assert.equal(status.nextKind, "question");
+  assert.equal(status.next.id, questionId);
+  assert.ok(status.next.actions.some(isResearchActionExecutable));
+  assert.equal(status.noSelection, null);
 });

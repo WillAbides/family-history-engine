@@ -1,8 +1,8 @@
 // Per-tree configuration.
 //
-// The engine (tools/, lib/, app/, the viewer shell) is meant to serve any family
+// The engine (tools/, lib/, the viewer shell) is meant to serve any family
 // tree. Everything that belongs to one tree or one machine (its root people, its
-// research scopes, where its primary checkout and Desktop mirror live, how its
+// research scopes, where its primary checkout lives, how its
 // viewer is titled, which outward-facing helpers its owner has switched on) is
 // read from `tree.config.json` at the repository root instead of being written
 // into the code.
@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 export const TREE_CONFIG_FILE = "tree.config.json";
 export const TREE_CONFIG_SCHEMA_VERSION = 1;
 // Version of the canonical evidence store layout (evidence/proof, sources,
-// citations, research, acquisition). Bump only with a migration under
-// tools/migrations/ that upgrades an existing tree.
+// citations, research, acquisition). Bump only with a step in
+// tools/store-migrations.mjs that upgrades an existing tree.
 export const STORE_SCHEMA_VERSION = 1;
 export const DEFAULT_SCOPE = "main";
 
@@ -53,9 +53,6 @@ export function defaultTreeConfig() {
       // Absolute path of the one checkout allowed to write, commit and deploy.
       // null: whichever checkout the command runs in.
       primaryCheckout: null,
-      // Optional mirror of the working tree (e.g. a Windows Desktop copy).
-      // null: no mirror; `sync:win` is skipped.
-      desktopMirror: null,
       // Where encrypted source masters live outside Git. The
       // FAMILY_RECORD_ARCHIVE environment variable overrides it.
       recordArchive: null,
@@ -74,10 +71,6 @@ export function defaultTreeConfig() {
       // How the viewer names each root person: [{ personId, name, sideLabel,
       // sideViewId }]. Defaults to the tree roots, named from the store.
       roots: []
-    },
-    vercel: {
-      // Vercel team scope for direct publication and Blob audits.
-      scope: null
     },
     consentsFile: "consents.json",
     // The tree's owner: signs outgoing enquiries; the personal mailbox
@@ -129,7 +122,7 @@ export function validateTreeConfig(config) {
     || (root.sideViewId !== undefined && (typeof root.sideViewId !== "string" || !SCOPE_ID.test(root.sideViewId))))) {
     errors.push("viewer.roots must be an array of { personId, name?, sideLabel?, sideViewId? }");
   }
-  for (const key of ["primaryCheckout", "desktopMirror", "recordArchive", "browserProfile"]) {
+  for (const key of ["primaryCheckout", "recordArchive", "browserProfile"]) {
     const value = config.paths?.[key];
     if (value !== null && value !== undefined && (typeof value !== "string" || !path.isAbsolute(value))) {
       errors.push(`paths.${key} must be an absolute path or null`);
@@ -177,10 +170,6 @@ export function researchScopes(config = loadTreeConfig()) {
 
 export function primaryCheckout(config = loadTreeConfig()) {
   return config.paths.primaryCheckout ? path.resolve(config.paths.primaryCheckout) : null;
-}
-
-export function desktopMirror(config = loadTreeConfig()) {
-  return config.paths.desktopMirror ? path.resolve(config.paths.desktopMirror) : null;
 }
 
 export function dormantScopes(config = loadTreeConfig()) {
@@ -231,17 +220,6 @@ export function viewerProfile(config = loadTreeConfig(), nameOf = () => null) {
   };
 }
 
-// The protected viewer's server code (app/layout.js, app/login/page.js,
-// lib/viewer-auth.js) reads its title and session issuer from
-// lib/viewer-branding.js, kept equal to this.
-export const VIEWER_BRANDING_FILE = "lib/viewer-branding.js";
-export function viewerBrandingSource({ title, issuer }) {
-  return `// Generated from tree.config.json by node tools/tree-config.mjs --write-branding.\nexport default ${JSON.stringify({ title, issuer }, null, 2)};\n`;
-}
-export function viewerBrandingFile(config = loadTreeConfig()) {
-  return viewerBrandingSource({ title: config.viewer.exportTitle || config.tree.title, issuer: config.tree.id });
-}
-
 // The name outgoing enquiries are signed with; the helpers refuse to send
 // without it.
 export function ownerName(config = loadTreeConfig()) {
@@ -263,10 +241,6 @@ export function viewerTitle(config = loadTreeConfig()) {
   return viewerBranding(config).title;
 }
 
-export function vercelScopeArgs(config = loadTreeConfig()) {
-  return config.vercel.scope ? ["--scope", config.vercel.scope] : [];
-}
-
 // A filesystem-safe prefix for temporary directories, e.g. screenshot runs.
 export function tempPrefix(config = loadTreeConfig()) {
   return config.tree.id;
@@ -276,10 +250,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   try {
     const config = loadTreeConfig({ fresh: true });
-    if (args.includes("--write-branding")) {
-      fs.writeFileSync(path.join(engineRoot, VIEWER_BRANDING_FILE), viewerBrandingFile(config));
-      console.log(`wrote ${VIEWER_BRANDING_FILE}`);
-    } else if (args.includes("--check")) {
+    if (args.includes("--check")) {
       console.log(`tree config ok: ${config.tree.id} (scopes ${researchScopes(config).join(", ")}; store schema v${config.store.schemaVersion})`);
     } else {
       console.log(JSON.stringify(config, null, 2));

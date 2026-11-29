@@ -49,7 +49,7 @@ for (const target of queue.targets || []) {
   target.sha256 = sha256;
   target.length = contents.length;
   target.acquiredAt ||= new Date().toISOString().slice(0, 10);
-  target.viewerPublishState ||= "pending-upload";
+  target.viewerPublishState ||= "pending-publication";
 
   // Structured source verification is the durable authority for exact names
   // and identity links. Restore queue/manifest presentation metadata from it

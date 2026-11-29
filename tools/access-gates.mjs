@@ -27,7 +27,7 @@ const providerLabels = {
 // Outcomes that can only be produced by reading a record behind the
 // provider's account wall. Search-result outcomes are excluded because
 // Ancestry and Findmypast show masked results to signed-out visitors.
-const authenticatedAcquisitionOutcomes = new Set(["acquired-original", "archived-pending-upload"]);
+const authenticatedAcquisitionOutcomes = new Set(["acquired-original", "archived-pending-publication"]);
 const familySearchQuestionOutcomes = new Set(["located", "candidate-found", "not-found-bounded"]);
 
 export function canonicalAccessProvider(label = "", sourceUrl = "") {

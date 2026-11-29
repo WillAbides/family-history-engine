@@ -7,11 +7,9 @@ import test from "node:test";
 import { writeRegistryAtomic } from "./registry-write.mjs";
 
 const register = fs.readFileSync(new URL("./register-public-record.mjs", import.meta.url), "utf8");
-const importPublic = fs.readFileSync(new URL("./import-public-records.mjs", import.meta.url), "utf8");
 const publish = fs.readFileSync(new URL("./publish-public-records.mjs", import.meta.url), "utf8");
 const publishSubscription = fs.readFileSync(new URL("./publish-subscription-records.mjs", import.meta.url), "utf8");
 const publishFamilySearch = fs.readFileSync(new URL("./publish-familysearch-records.mjs", import.meta.url), "utf8");
-const checkViewerBlobInventory = fs.readFileSync(new URL("./check-viewer-blob-inventory.mjs", import.meta.url), "utf8");
 const importFamilySearch = fs.readFileSync(new URL("./import-familysearch-records.mjs", import.meta.url), "utf8");
 const registerFamilySearch = fs.readFileSync(new URL("./register-familysearch-record.mjs", import.meta.url), "utf8");
 const archiveFamilySearch = fs.readFileSync(new URL("./archive-familysearch-download-windows.ps1", import.meta.url), "utf8");
@@ -83,17 +81,17 @@ test("canonical public registration feeds the compatibility publisher queue", ()
   assert.match(register, /writeRegistryAtomic\(queuePath, queueBase, queue\)/);
 });
 
-test("canonical public registration can refresh a published record without resetting upload state", () => {
+test("canonical public registration can refresh a published record without resetting publication state", () => {
   assert.match(register, /\["ready-download", "acquired", "published"\]/);
   assert.match(register, /const alreadyPublished = route\.status === "published" && target\.viewerPublishState === "published"/);
   assert.match(register, /target\.viewerPublishState = alreadyPublished[\s\S]*?"published"/);
 });
 
-test("public publication validates viewer rights before uploading", () => {
+test("public publication validates viewer rights before marking a record published", () => {
   const rightsGuard = publish.indexOf('target.rights !== "family-viewer-approved"');
-  const upload = publish.indexOf("await put(");
+  const publication = publish.indexOf('viewerPublishState: "published"');
   assert.ok(rightsGuard >= 0);
-  assert.ok(upload > rightsGuard);
+  assert.ok(publication > rightsGuard);
 });
 
 test("GSP public PDFs are accepted consistently by recovery and attempt recording", () => {
@@ -119,9 +117,7 @@ test("public recovery can safely resume one canonical target after queue generat
 
 test("public source-master custody preserves TIFF and JPEG 2000 media types and extensions", () => {
   assert.match(register, /\["\.tif", "\.tiff"\]\.includes\(extension\).*"image\/tiff"/s);
-  assert.match(importPublic, /mediaType === "image\/tiff".*return "\.tif"/s);
   assert.match(register, /extension === "\.jp2".*"image\/jp2"/s);
-  assert.match(importPublic, /mediaType === "image\/jp2".*return "\.jp2"/s);
 });
 
 test("public recovery accepts NARA TIFF masters with matching signatures", () => {
@@ -149,12 +145,6 @@ test("record publication rebuilds every deployment projection after custody chan
   assert.equal(packageJson.scripts["records:atoms:migrate"], "npm run research:sync:inputs && npm run build");
 });
 
-test("pre-publication validation permits only canonically pending Blob inventory entries", () => {
-  assert.match(checkViewerBlobInventory, /target\.viewerPublishState === "pending-upload"/);
-  assert.match(checkViewerBlobInventory, /if \(pendingPublicationIds\.has\(record\.id\)\) continue/);
-  assert.match(checkViewerBlobInventory, /missing viewer Blob inventory entry/);
-});
-
 test("FamilySearch custody imports refresh stale compatibility URLs and viewer presentation", () => {
   assert.match(importFamilySearch, /canonicalTargetRoot/);
   assert.match(importFamilySearch, /canonicalRoute/);
@@ -171,7 +161,7 @@ test("canonical FamilySearch registration uses its declared archive filename", (
   assert.match(registerFamilySearch, /if \(canonicalTarget\) \{\s*registerCanonicalTarget/s);
   assert.match(registerFamilySearch, /\["ready-download", "acquired", "published"\]/);
   assert.match(registerFamilySearch, /if \(route\.status !== "published"\) route\.status = "acquired"/);
-  assert.match(registerFamilySearch, /published \? "published" : "pending-upload"/);
+  assert.match(registerFamilySearch, /published \? "published" : "pending-publication"/);
   assert.match(registerFamilySearch, /familysearch\\\.org\\\/en\\\/memories\\\/memory\\\/\\d\+/);
 });
 
@@ -222,7 +212,7 @@ test("parallel FamilySearch registrations serialize compatibility-queue writes",
 test("FamilySearch registration refreshes verified people and preserves withheld controls", () => {
   assert.match(registerFamilySearch, /const exactPeople = \(source\.personLinks \|\| \[\]\)\.map/);
   assert.match(registerFamilySearch, /previous\?\.acquiredAt \|\| target\.acquiredAt \|\| acquiredAt/);
-  assert.match(registerFamilySearch, /viewerPublishState: publishEligible \? \(published \? "published" : "pending-upload"\) : "withheld-control"/);
+  assert.match(registerFamilySearch, /viewerPublishState: publishEligible \? \(published \? "published" : "pending-publication"\) : "withheld-control"/);
 });
 
 test("person reverification cannot publish a withheld control record", () => {
@@ -247,10 +237,10 @@ test("public source-master repairs require exact old and replacement byte guards
 });
 
 test("subscription publication writes its own manifest viewer block and never reruns the stale-copy import", () => {
-  assert.match(publishSubscription, /manifestViewerFor\(\{ canonical, item: target, record \}, publishedAt\)/);
+  assert.match(publishSubscription, /manifestViewerFor\(\{ canonical, item: target \}, publishedAt\)/);
   assert.match(publishSubscription, /record\.viewer = viewer;\n  writeRegistryAtomic\(manifestPath, manifestBase, manifest\)/);
   assert.match(publishSubscription, /queueFieldsFromManifest\(record\)/);
   assert.match(publishSubscription, /register its source master in the records manifest first/);
-  assert.ok(publishSubscription.indexOf("register its source master in the records manifest first") < publishSubscription.indexOf("await put("));
+  assert.ok(publishSubscription.indexOf("register its source master in the records manifest first") < publishSubscription.indexOf('viewerPublishState: "published"'));
   assert.doesNotMatch(packageJson.scripts["records:publish:subscriptions"], /records:import:subscriptions/);
 });

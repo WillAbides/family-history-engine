@@ -1,6 +1,6 @@
 # family-history-engine
 
-An evidence-first genealogy research harness for AI coding agents (Claude Code, Codex). It keeps a family tree as a canonical store of sourced assertions, schedules research questions, drives provider searches and record acquisition, records every search so it is never repeated blindly, and publishes a protected, passphrase-gated tree viewer.
+An evidence-first genealogy research harness for AI coding agents (Claude Code, Codex). It keeps a family tree as a canonical store of sourced assertions, schedules research questions, drives provider searches and record acquisition, records every search so it is never repeated blindly, and builds a tree viewer you can publish as a static site.
 
 Every fact is an assertion with an assessment (established, candidate, unresolved, rejected), a conclusion and its evidence. A parent link needs an archived original with an independent review before it counts.
 
@@ -26,7 +26,8 @@ cd family-history-engine && npm ci
 node tools/tree-init.mjs --dir ../sample-family --id sample-family --title "Sample Family" --gedcom tools/fixtures/fixture-tree.ged
 cd ../sample-family && npm ci && npm run build
 node tools/check-new-tree.mjs        # ten checks, all should pass
-npx --yes serve .                    # then open the address it prints, at /index.html
+node tools/build-static-site.mjs
+npx --yes serve --listen tcp://127.0.0.1:3000 static-site
 ```
 
 Swap the fixture for your own GEDCOM to see your family. `npm run research:session:status` then shows the first research question the agent would take: checking an imported parent link against an original record.
@@ -47,7 +48,7 @@ A GEDCOM import comes in as research leads: every imported fact is a candidate, 
 
 - Node.js 22 or later.
 - Google Chrome or Chromium. On macOS and Linux, `npm run browser:start` opens a Chrome with the tree's own profile and `npm run local -- tools/<tool>.mjs` runs a research tool against it. On Windows the tools use the shared-browser bridge and the PowerShell wrappers. See [TREE-SETUP.md](TREE-SETUP.md#platforms) for what still needs Windows.
-- A Vercel project and Blob store of your own to host the protected viewer. Local viewing does not require either. The viewer can also be built as a [static site](TREE-SETUP.md#static-site) for a web server of your own that limits access.
+- To share the viewer, a web server of your own that limits access. Build the viewer as a [static site](TREE-SETUP.md#static-site) for it.
 - An AI coding agent plan of your own. Long research sessions use a lot of it.
 
 ## Before you use the provider automation

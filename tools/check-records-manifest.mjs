@@ -67,7 +67,7 @@ for (const record of manifest.records || []) {
       issues.push(`record ${record.id} has invalid viewer configuration`);
       continue;
     }
-    for (const field of ["category", "blobPath", "approvedAt"]) {
+    for (const field of ["category", "approvedAt"]) {
       if (!viewer[field] || typeof viewer[field] !== "string") {
         issues.push(`record ${record.id} viewer configuration is missing ${field}`);
       }
@@ -99,15 +99,6 @@ for (const record of manifest.records || []) {
     if (!viewerMediaTypes.has(record.mediaType)) {
       issues.push(`record ${record.id} has unsupported viewer media type: ${record.mediaType}`);
     }
-    const requiredPrefix = `records/${record.id}/`;
-    if (typeof viewer.blobPath === "string" && !validBlobPath(viewer.blobPath, requiredPrefix)) {
-      issues.push(`record ${record.id} blobPath must begin with ${requiredPrefix}`);
-    }
-    if (viewer.thumbnailBlobPath !== undefined
-      && (typeof viewer.thumbnailBlobPath !== "string" || !validBlobPath(viewer.thumbnailBlobPath, requiredPrefix))) {
-      issues.push(`record ${record.id} has invalid thumbnailBlobPath`);
-    }
-
   }
 }
 
@@ -148,9 +139,3 @@ if (issues.length) {
 }
 
 console.log(`records manifest ok: ${ids.size} record entries`);
-
-function validBlobPath(value, requiredPrefix) {
-  return value.startsWith(requiredPrefix)
-    && !value.includes("..")
-    && !/[\\?#]/.test(value);
-}

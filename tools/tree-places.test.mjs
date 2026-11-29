@@ -5,7 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { buildFamilyData } from "./build-family-data.mjs";
-import { loadGazetteer, missingPlaces, placeCoordinatesFor, validateGazetteer } from "./place-gazetteer.mjs";
+import { missingPlaces, validateGazetteer } from "./place-gazetteer.mjs";
 import { project as buildProject } from "./build-place-basemap.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -79,19 +79,22 @@ test("the browser and the basemap builder share one projection", () => {
   assert.ok(basemap.countries.every((country) => /^M-?\d/.test(country.d)), "outlines are path data");
 });
 
-test("the canonical gazetteer is valid and covers the tree's places", () => {
-  const gazetteer = loadGazetteer();
+test("family data projects only mapped places used by visible people", () => {
+  const gazetteer = { schemaVersion: 1, places: {
+    Sampleby: { lat: 52.1, lon: -1.2, precision: "locality", name: "Sampleby", basis: "Fixture" },
+    Mockford: { lat: 53.1, lon: -1.4, precision: "locality", name: "Mockford", basis: "Fixture" }
+  } };
   assert.deepEqual(validateGazetteer(gazetteer), []);
-  const familyData = buildFamilyData();
-  const visual = new Set(familyData.visualTree.nodes.map((node) => node.id));
-  const people = familyData.people.filter((person) => visual.has(person.id));
-  const used = new Set(people.flatMap((person) => person.places.map((place) => place.value)));
-  const missing = missingPlaces(people, gazetteer);
-  // New research adds places faster than they are mapped: missing ones only
-  // stay off the map, but most of the tree must be on it.
-  assert.ok(missing.length <= used.size * 0.1, `${missing.length} of ${used.size} places have no coordinates`);
-  assert.deepEqual(Object.keys(familyData.placeCoordinates).sort(), Object.keys(placeCoordinatesFor(people, gazetteer)).sort());
-  for (const point of Object.values(familyData.placeCoordinates)) assert.deepEqual(Object.keys(point), ["lat", "lon", "precision"]);
+  const visible = { id: "a", places: [{ value: "Sampleby", role: "birthplace" }, { value: "Unmapped", role: "residence" }] };
+  const hidden = { id: "b", places: [{ value: "Mockford", role: "birthplace" }] };
+  const familyData = buildFamilyData({
+    people: { schemaVersion: 5, people: [visible, hidden] },
+    relationships: { schemaVersion: 3, parents: [], couples: [], siblings: [] },
+    tree: { schemaVersion: 2, visualTree: { nodes: [{ id: visible.id }] } },
+    gazetteer
+  });
+  assert.deepEqual(familyData.placeCoordinates, { Sampleby: { lat: 52.1, lon: -1.2, precision: "locality" } });
+  assert.deepEqual(missingPlaces([visible], gazetteer), [{ value: "Unmapped", people: ["a"], roles: ["residence"] }]);
 });
 
 test("gazetteer validation rejects bad entries", () => {

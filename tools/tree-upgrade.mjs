@@ -4,12 +4,12 @@
 //   npm run tree:upgrade -- [--from <git URL | local engine dir>] [--ref <tag or branch>] [--dry-run] [--force] [--install]
 //   node <new engine>/tools/tree-upgrade.mjs --tree <tree dir> --from <new engine>   (a tree without this script)
 //
-// Replaces only the engine's files (tools/, lib/, app/, assets/, the viewer
-// shell, package files, templates) with those of the chosen release. The
-// tree's own files are never touched: evidence/, tree/, data/,
-// tree.config.json, consents.json, AGENTS.md, GOAL.md, DECISIONS.md. Inside
-// the engine paths the tree keeps its viewer branding (regenerated from its
-// config) and its package name.
+// Replaces only the engine's files (tools/, lib/, assets/, the viewer shell,
+// package files, templates) with those of the chosen release, and removes
+// files the engine has retired. The tree's own files are never touched:
+// evidence/, tree/, data/, tree.config.json, consents.json, AGENTS.md,
+// GOAL.md, DECISIONS.md. Inside the engine paths the tree keeps its package
+// name.
 //
 // It refuses when the tree has uncommitted changes to engine files (they
 // would be lost) unless --force. After copying it records the engine version
@@ -21,11 +21,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { TREE_CONFIG_FILE, VIEWER_BRANDING_FILE, engineRoot } from "./tree-config.mjs";
+import { TREE_CONFIG_FILE, engineRoot } from "./tree-config.mjs";
 import { ENGINE_COPY_EXCLUDES, ENGINE_COPY_PATHS } from "./tree-init.mjs";
-
-// Engine-path files the tree keeps as its own across an upgrade.
-export const TREE_OWNED_ENGINE_FILES = Object.freeze([VIEWER_BRANDING_FILE]);
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, ...options });
@@ -59,7 +56,6 @@ function listAll(dir, prefix = "") {
 export function planUpgrade({ treeRoot, engineDir }) {
   const incoming = new Set(engineFilesIn(engineDir));
   const current = new Set(engineFilesIn(treeRoot));
-  const owned = new Set(TREE_OWNED_ENGINE_FILES);
   // Package files differ only by the tree's own name, which it keeps.
   const unnamed = (dir, file) => {
     const raw = fs.readFileSync(path.join(dir, file), "utf8");
@@ -70,9 +66,9 @@ export function planUpgrade({ treeRoot, engineDir }) {
     return JSON.stringify(json);
   };
   const same = (file) => unnamed(treeRoot, file) === unnamed(engineDir, file);
-  const added = [...incoming].filter((file) => !current.has(file) && !owned.has(file));
-  const changed = [...incoming].filter((file) => current.has(file) && !owned.has(file) && !same(file));
-  const removed = [...current].filter((file) => !incoming.has(file) && !owned.has(file));
+  const added = [...incoming].filter((file) => !current.has(file));
+  const changed = [...incoming].filter((file) => current.has(file) && !same(file));
+  const removed = [...current].filter((file) => !incoming.has(file));
   return { added, changed, removed };
 }
 
@@ -150,7 +146,6 @@ function main() {
 
     // The new engine's own tools take it from here.
     const node = (script, extra = []) => run(process.execPath, [script, ...extra], { cwd: treeRoot });
-    node("tools/tree-config.mjs", ["--write-branding"]);
     process.stdout.write(node("tools/store-migrations.mjs"));
     const lockAfter = dependencies();
     if (lockAfter !== lockBefore) {

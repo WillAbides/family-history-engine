@@ -35,7 +35,7 @@ for (const target of session.targets || []) {
     if (target.status === "published" && target.artifact.viewerPublishState !== "published") {
       issues.push(`${target.id} is published without a published viewer artifact`);
     }
-  } else if (["published", "preserved-withheld", "archived-pending-upload"].includes(target.status)) {
+  } else if (["published", "preserved-withheld", "archived-pending-publication"].includes(target.status)) {
     issues.push(`${target.id} has artifact status without artifact metadata`);
   }
   if (!target.reconciliation || target.reconciliation.status !== target.status) {

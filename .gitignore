@@ -6,11 +6,7 @@ node_modules/
 npm-debug.log*
 .DS_Store
 Thumbs.db
-.next/
-.vercel/
-.viewer-server/
 .model-evals/
-public/tree/
 # Static site builds (npm run site:static) hold the private tree and records.
 static-site/
 

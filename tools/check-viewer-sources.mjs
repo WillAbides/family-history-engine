@@ -18,7 +18,7 @@ try {
     .map((record) => record.id));
   const duplicate = projected.find((source) => documentIds.has(source.id));
   if (duplicate) throw new Error(`citation id collides with an approved document id: ${duplicate.id}`);
-  const internal = JSON.stringify(projected).match(/(?:evidence\/|data\/archive|archivePath|blobPath)/i)?.[0];
+  const internal = JSON.stringify(projected).match(/(?:evidence\/|data\/archive|archivePath)/i)?.[0];
   if (internal) throw new Error(`projected sources expose an internal field or path: ${internal}`);
   console.log(`viewer sources ok: ${projected.length} person-linked citations`);
 } catch (error) {

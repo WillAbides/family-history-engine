@@ -41,26 +41,14 @@ export function projectSubscriptionManifestRecord({
     // A newly published record takes the queue's viewer; an already approved one
     // keeps its reviewed presentation and approval date.
     record.viewer = existing.viewer?.approved === true
-      ? { ...existing.viewer, blobPath: subscriptionBlobPath(target) }
+      ? { ...existing.viewer }
       : {
         approved: true,
         approvedAt: target.viewerPublishedAt || target.acquiredAt,
-        ...target.viewer,
-        blobPath: subscriptionBlobPath(target)
+        ...target.viewer
       };
   } else {
     delete record.viewer;
   }
   return record;
-}
-
-export function subscriptionBlobPath(target) {
-  return `records/${target.id}/original${extensionFor(target.mediaType)}`;
-}
-
-function extensionFor(mediaType) {
-  if (mediaType === "application/pdf") return ".pdf";
-  if (mediaType === "image/png") return ".png";
-  if (mediaType === "image/webp") return ".webp";
-  return ".jpg";
 }

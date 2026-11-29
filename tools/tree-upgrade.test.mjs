@@ -20,7 +20,6 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
     "tools/kept.mjs": "same\n",
     "tools/changed.mjs": "old\n",
     "tools/retired.mjs": "gone soon\n",
-    "lib/viewer-branding.js": "export default { title: \"Smith Family\" };\n",
     "tree.config.json": { schemaVersion: 1 },
     "evidence/proof/people/ann.json": { personId: "ann" }
   });
@@ -28,8 +27,7 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
     "package.json": { name: "family-history-engine", version: "0.2.0", scripts: { build: "new" } },
     "tools/kept.mjs": "same\n",
     "tools/changed.mjs": "new\n",
-    "tools/added.mjs": "added\n",
-    "lib/viewer-branding.js": "export default { title: \"Family tree\" };\n"
+    "tools/added.mjs": "added\n"
   });
   const plan = planUpgrade({ treeRoot, engineDir });
   assert.deepEqual(plan, { added: ["tools/added.mjs"], changed: ["package.json", "tools/changed.mjs"], removed: ["tools/retired.mjs"] });
@@ -40,7 +38,6 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
   assert.equal(fs.readFileSync(path.join(treeRoot, "tools/changed.mjs"), "utf8"), "new\n");
   assert.ok(fs.existsSync(path.join(treeRoot, "tools/added.mjs")));
   assert.ok(!fs.existsSync(path.join(treeRoot, "tools/retired.mjs")));
-  assert.match(fs.readFileSync(path.join(treeRoot, "lib/viewer-branding.js"), "utf8"), /Smith Family/, "the tree keeps its branding");
   assert.ok(fs.existsSync(path.join(treeRoot, "evidence/proof/people/ann.json")), "tree data is never touched");
   assert.deepEqual(planUpgrade({ treeRoot, engineDir }), { added: [], changed: [], removed: [] }, "a second upgrade is a no-op");
 });

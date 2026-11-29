@@ -38,7 +38,7 @@ for (const target of queue.targets || []) {
   target.acquiredAt ||= new Date().toISOString().slice(0, 10);
 
   const existing = recordsById.get(target.id) || {};
-  target.viewerPublishState ||= existing.viewer ? "published" : "pending-upload";
+  target.viewerPublishState ||= existing.viewer ? "published" : "pending-publication";
   const record = {
     ...existing,
     id: target.id,
@@ -64,8 +64,7 @@ for (const target of queue.targets || []) {
     record.viewer = {
       approved: true,
       approvedAt: target.viewerPublishedAt || target.acquiredAt,
-      ...target.viewer,
-      blobPath: `records/${target.id}/original${extensionFor(target.mediaType)}`
+      ...target.viewer
     };
   } else {
     delete record.viewer;
@@ -78,12 +77,3 @@ manifest.records = [...recordsById.values()];
 writeRegistryAtomic(queuePath, queueBase, queue);
 writeRegistryAtomic(manifestPath, manifestBase, manifest);
 console.log(`imported ${imported.length} public source masters into the records manifest`);
-
-function extensionFor(mediaType) {
-  if (mediaType === "application/pdf") return ".pdf";
-  if (mediaType === "image/tiff") return ".tif";
-  if (mediaType === "image/jp2") return ".jp2";
-  if (mediaType === "image/png") return ".png";
-  if (mediaType === "image/webp") return ".webp";
-  return ".jpg";
-}

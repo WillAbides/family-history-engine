@@ -40,17 +40,6 @@ test('highlights and translations are hash-bound and validated against their rea
   assert.throws(()=>projectRecordReading(record,review,{...annotation,translations:[{readingId:'unknown',language:'English',text:'Bad'}]},visualIds),/invalid translation/);
 });
 
-test('reading endpoint requires a session and only serves approved IDs', async () => {
-  const source=fs.readFileSync(new URL('../app/api/records/[recordId]/readings/route.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/\bexport /g,'');
-  const context={Response, readings:{record:{status:'reviewed',readings:[],regions:[]}},COOKIE_NAME:'session',verifySessionToken:async value=>value==='valid'};
-  vm.runInNewContext(source,context);
-  const request=(recordId,authenticated)=>context.GET({cookies:{get:()=>({value:authenticated?'valid':''})}},{params:Promise.resolve({recordId})});
-  for(const id of ['record','missing']) {const r=await request(id,false); assert.equal(r.status,401); assert.equal(r.headers.get('cache-control'),'private, no-store');}
-  assert.equal((await request('missing',true)).status,404);
-  assert.equal((await request('__proto__',true)).status,404);
-  const good=await request('record',true); assert.equal(good.status,200);assert.equal(good.headers.get('vary'),'Cookie');
-});
-
 test('search normalizes diacritics and punctuation for alternate names', () => {
   const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const context={text:String};
@@ -88,7 +77,7 @@ test('PDF highlights require an explicit one-based page', () => {
 });
 
 
-test('only outlined excerpts enter the protected response, excluding neighboring people', () => {
+test('only outlined excerpts enter the published reading, excluding neighboring people', () => {
   const withNeighbors={...review,readings:[...review.readings,{id:'entry1501',locator:'entry1501',textAsRecorded:'Maria Bates; unrelated neighboring baptism'},{id:'entry1502',locator:'entry1502',textAsRecorded:'Harriet Lester; unrelated neighboring baptism'}]};
   const projected=projectRecordReading(record,withNeighbors,annotation,visualIds);
   assert.deepEqual(projected.readings.map(r=>r.id),['line']);

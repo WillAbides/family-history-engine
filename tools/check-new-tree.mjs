@@ -22,7 +22,7 @@ export const NEW_TREE_STEPS = [
   ["tree people", ["node", "tools/check-family-data.mjs"]],
   ["layout", ["node", "tools/layout-visual-tree.mjs", "--check"]],
   ["visual tree", ["node", "tools/check-visual-tree.mjs"]],
-  ["engine tests", ["node", "--test", "tools/tree-config.test.mjs", "tools/consents.test.mjs", "tools/gedcom.test.mjs", "tools/gedcom-export.test.mjs", "tools/gedcom-import.test.mjs", "tools/tree-init.test.mjs", "tools/engine-boundary.test.mjs"]]
+  ["engine tests", ["node", "--test", "tools/tree-config.test.mjs", "tools/consents.test.mjs", "tools/gedcom.test.mjs", "tools/gedcom-export.test.mjs", "tools/gedcom-import.test.mjs", "tools/tree-init.test.mjs"]]
 ];
 
 function main() {

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Check or promote preserved originals that established conclusions cite but
-// the protected viewer still withholds. See cited-record-viewer.mjs.
+// the viewer still withholds. See cited-record-viewer.mjs.
 //
 //   node tools/promote-cited-records.mjs --check
 //   node tools/promote-cited-records.mjs --write [--viewers <file.json>] [--record <id>...]
 //
 // --write sets the canonical source to approved-private and the canonical
-// target to publish-eligible/pending-upload. The normal provider publisher
-// then uploads the master and its derivatives. A record whose target has no
+// target to publish-eligible/pending-publication. The normal provider
+// publisher then checks the master and marks it published. A record whose target has no
 // structured viewer presentation needs one in the --viewers file.
 
 import fs from "node:fs";
@@ -37,7 +37,7 @@ if (check) {
     console.error("Promote them with: npm run records:promote:cited -- --write [--viewers <file>]");
     process.exit(1);
   }
-  console.log("Every proof-cited, viewer-approved original is published or pending upload.");
+  console.log("Every proof-cited, viewer-approved original is published or pending publication.");
   process.exit(0);
 }
 
@@ -69,7 +69,7 @@ for (const gap of selected) {
   promoted.push(gap.id);
 }
 
-console.log(`promoted ${promoted.length} cited original(s) to pending-upload`);
+console.log(`promoted ${promoted.length} cited original(s) to pending-publication`);
 for (const line of skipped) console.log(`skipped ${line}`);
 if (skipped.length) process.exitCode = 1;
 

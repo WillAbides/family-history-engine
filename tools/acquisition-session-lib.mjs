@@ -8,7 +8,7 @@ import { inResearchScope } from "./research-scope.mjs";
 export const sessionPath = path.join(projectRoot, "evidence", "acquisition-session-queue.json");
 
 export const actionableStatuses = new Set([
-  "archived-pending-upload",
+  "archived-pending-publication",
   "needs-locator",
   "queued-search",
   "needs-result-review",

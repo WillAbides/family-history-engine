@@ -6,7 +6,6 @@ import test from "node:test";
 import {
   STORE_SCHEMA_VERSION,
   defaultTreeConfig,
-  desktopMirror,
   engineRoot,
   loadTreeConfig,
   parseTreeConfig,
@@ -25,7 +24,6 @@ test("a missing config falls back to neutral defaults", () => {
   const config = loadTreeConfig({ root, env: {}, fresh: true });
   assert.deepEqual(researchScopes(config), ["main"]);
   assert.equal(primaryCheckout(config), null);
-  assert.equal(desktopMirror(config), null);
   assert.equal(viewerTitle(config), "Family history");
   assert.deepEqual(validateTreeConfig(defaultTreeConfig()), []);
 });

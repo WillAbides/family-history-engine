@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 
+// Publishes FamilySearch source masters awaiting private viewer publication:
+// it checks each archive original against the queue and marks the record
+// published. The FamilySearch import then writes its manifest viewer block.
+
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { put } from "@vercel/blob";
 import { writeJsonAtomic } from "./atomic-json.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
 
@@ -17,7 +20,7 @@ const sourceAtoms = JSON.parse(fs.readFileSync(path.join(root, "evidence", "sour
 const atomsById = new Map(sourceAtoms.atoms.map((atom) => [atom.id, atom]));
 const pending = queue.targets.filter((target) => target.status === "acquired"
   && target.viewer
-  && target.viewerPublishState === "pending-upload");
+  && target.viewerPublishState === "pending-publication");
 
 for (const target of pending) {
   if (!target.peopleVerifiedAt || !target.peopleVerificationBasis) {
@@ -35,11 +38,6 @@ for (const target of pending) {
   const sha256 = createHash("sha256").update(contents).digest("hex");
   if (sha256 !== target.sha256) throw new Error(`hash mismatch for ${target.id}`);
   if (contents.length !== target.length) throw new Error(`byte-length mismatch for ${target.id}`);
-  await put(`records/${target.id}/original.jpg`, contents, {
-    access: "private",
-    allowOverwrite: true,
-    contentType: target.mediaType
-  });
   target.viewerPublishState = "published";
   target.viewerPublishedAt = new Date().toISOString().slice(0, 10);
   writeJsonAtomic(queuePath, queue);
@@ -52,7 +50,7 @@ for (const target of pending) {
     if (route) route.status = "published";
     writeJsonAtomic(canonicalPath, canonical);
   }
-  console.log(`uploaded ${target.id} (${contents.length} bytes)`);
+  console.log(`published ${target.id} (${contents.length} bytes)`);
 }
 
 if (!pending.length) console.log("no pending FamilySearch source masters to publish");

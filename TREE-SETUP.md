@@ -1,6 +1,6 @@
 # Setting up a tree
 
-This repository holds two things: the **engine** (`tools/`, `lib/`, `app/`, `assets/`, the viewer shell `index.html`) and one family's **tree** (`evidence/`, `tree/`, `tree.config.json`, `consents.json` and the runbooks). The engine reads everything specific to a tree or a machine from that tree's files, so another family can run the same engine on their own tree.
+This repository holds two things: the **engine** (`tools/`, `lib/`, `assets/`, the viewer shell `index.html`) and one family's **tree** (`evidence/`, `tree/`, `tree.config.json`, `consents.json` and the runbooks). The engine reads everything specific to a tree or a machine from that tree's files, so another family can run the same engine on their own tree.
 
 ## Start a new tree
 
@@ -15,7 +15,7 @@ npm run build
 
 | File | Purpose |
 | --- | --- |
-| `tree.config.json` | Tree id and title, root people, research scopes, machine paths, viewer title, Vercel scope |
+| `tree.config.json` | Tree id and title, root people, research scopes, machine paths, viewer title |
 | `consents.json` | Which outward-facing helpers the owner has switched on (none at first) |
 | `AGENTS.md`, `GOAL.md` | Generic rules and work loop for the research agent |
 | `DECISIONS.md` | The owner's own goals, choices and authorizations |
@@ -26,7 +26,7 @@ npm run build
 Then:
 
 1. Set `tree.rootPersonIds` to the people whose ancestry the tree follows (the import picks the first person in the file; check it).
-2. Set `paths.primaryCheckout` to the checkout's absolute path. Set `paths.recordArchive` to an encrypted folder outside Git for source masters, and `paths.desktopMirror` if you keep a copy elsewhere.
+2. Set `paths.primaryCheckout` to the checkout's absolute path. Set `paths.recordArchive` to an encrypted folder outside Git for source masters.
 3. Fill in `DECISIONS.md`.
 4. Create a private Git repository for the tree and push it. Never make it public: it holds living people's details and records acquired under your subscriptions.
 
@@ -42,25 +42,15 @@ The store, build, validators, GEDCOM tools, life stories and viewer run anywhere
 
 `npm run local` holds one browser lock so tasks never drive Chrome at the same time, and runs the tool as the Windows wrappers would. Secrets go in the operating system's own store: `npm run secret -- set <name>` (value on stdin), `status` and `delete`, kept in the macOS Keychain or the Linux Secret Service under the tree's id. The contact-form requester profile is stored as JSON (`npm run secret -- set archive-request-profile`) and handed to the form helper with `npm run local -- tools/authorized-contact-form.mjs --target <id> --contact-profile-stdin --secret-stdin archive-request-profile`; the TLCPL library profile uses the store directly. Tested on macOS (Apple silicon) and in Linux CI. Over SSH the macOS login Keychain is locked, so store secrets from Terminal on the Mac or run `security unlock-keychain` first. Still Windows-only for now: the Lob cheque account and the API-key bridges, the personal IMAP mailbox reader, and the wrappers' window handling.
 
-## Local private viewer
-
-On macOS or Linux, the private viewer can serve approved original records from `paths.recordArchive` without uploading them to Blob. Configure the two secrets once in an interactive terminal:
-
-```sh
-node tools/hash-viewer-password.mjs --value-only | node tools/secret-store.mjs set viewer-password-hash
-openssl rand -base64 48 | node tools/secret-store.mjs set viewer-session-secret
-npm run site:dev:local
-```
-
-The viewer requires the passphrase. Only records approved for the family viewer are available, and local delivery serves originals rather than thumbnails or previews. Protect access to the development server and archive. Production continues to use private Blob storage.
-
 ## Static site
 
 `npm run site:static` builds the viewer as plain files in `static-site/`. Add `-- --out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
 
+The build checks the tree's gazetteer entries. A place without coordinates stays off the map but does not block publication. Run `npm run places:gazetteer -- --missing` to see which places still need coordinates.
+
 The static site has no sign-in of its own. It holds living people's details and the approved records themselves, so publish it only behind a web server that limits access to the people who may see the tree.
 
-The build runs the same `site:check` gate and publishes the same allowlisted data as the protected viewer. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
+The build runs the `site:check` gate and publishes only allowlisted data. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
 
 ## Upgrading the engine
 
@@ -83,14 +73,11 @@ The upgrade fetches the release from `engine.source` in `tree.config.json` (or `
 | `scopes.additional` | `[]` | Further research scopes; each runs only with the owner's explicit authorization |
 | `scopes.dormant` | `[]` | Additional scopes whose records stay visible but are not worked |
 | `paths.primaryCheckout` | `null` (any) | The one checkout allowed to commit and deploy |
-| `paths.desktopMirror` | `null` (none) | Mirror target for `npm run sync:win` |
 | `paths.recordArchive` | `~/family-history-source-masters/<id>` | Source-master archive; `FAMILY_RECORD_ARCHIVE` overrides |
 | `viewer.title`, `shortTitle`, `subtitle` | the tree title | Viewer branding |
-| `vercel.scope` | `null` | Vercel team for direct publication |
 | `research.questionIdPrefixes` | `["rq-frontier-"]` | Question-id prefixes the research README names once per group, to keep long branch lists short |
 | `research.submissionCheckpoints` | `[]` | Exact `SUBMIT` phrases the owner has typed for no-charge requests |
 | `consentsFile` | `consents.json` | Name of the consents file |
-| `engineBoundary.terms` | `[]` | This tree's distinctive words; the engine-boundary check stops them spreading into engine code |
 
 `node tools/tree-config.mjs` prints the merged configuration and `node tools/tree-config.mjs --check` validates it.
 
@@ -124,10 +111,7 @@ Helpers that act as the owner are off until the owner switches them on:
 
 ## Tree-specific code (`tree/`)
 
-Rules that only make sense for one tree live under `tree/`, never in `tools/`:
-
-- `tree/hooks/<name>.mjs`: extra checks the engine runs by convention (for example `check-family-data`, which receives the generated chart and an `issues` array).
-- `tree/engine-boundary-baseline.json`: how many times each engine file still names this tree's families. `node tools/engine-boundary.mjs` warns when an engine file gains a mention; the count may only fall.
+Rules that only make sense for one tree live under `tree/`, never in `tools/`. Put extra checks in `tree/hooks/<name>.mjs`. For example, the `check-family-data` hook receives the generated chart and an `issues` array.
 
 ## Exporting
 
@@ -146,14 +130,3 @@ The engine was separated from the tree it was first built for in stages. These p
 - The flag and country list (`tools/place-labels.mjs`, `assets/flags/`) covers seven countries (England, Germany, Ireland, Italy, Scotland, United States, Wales).
 - Browser automation, credential storage and mailbox reading require Windows Chrome over CDP from WSL, Windows DPAPI and the PowerShell wrappers.
 - Provider integrations (Ancestry, Findmypast, FamilySearch, GRO, TNA, Archion and others) are built into `tools/` rather than separate plug-ins.
-
-## Publishing the engine
-
-A tree that maintains the public engine names it in `tree.config.json` (`engineExport.publicRepo`, `owner/name`). The engine is never pushed from a tree repository, whose history holds the tree. To release:
-
-```sh
-npm run engine:release -- --message "<what changed>"          # dry run: shows the change
-npm run engine:release -- --message "<what changed>" --push   # commits and pushes it
-```
-
-The release builds the export from `HEAD` and refuses if its privacy gate finds any person, family term or owner identifier from the tree. Anything new that belongs only to the tree goes in `tree.config.json` `engineExport` (`exclude`, `dropSteps`, `rewrite`, `privateTerms`), never into the public repository.

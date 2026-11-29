@@ -65,7 +65,7 @@ if (!canonicalTarget) {
   target.sha256 = sha256;
   target.length = contents.length;
   target.viewerPublishState = target.publishEligible === true
-    ? target.viewerPublishState === "published" ? "published" : "pending-upload"
+    ? target.viewerPublishState === "published" ? "published" : "pending-publication"
     : "withheld-control";
   delete target.viewerPublishedAt;
   writeRegistryAtomic(queuePath, queueBase, queue);
@@ -150,7 +150,7 @@ function registerCanonicalTarget({ target, targetPath, acquiredAt, sha256, media
   target.length = contents.length;
   target.viewerPublishState = route.status === "published"
     ? "published"
-    : target.desiredArtifact?.publishEligible === true ? "pending-upload" : "withheld-control";
+    : target.desiredArtifact?.publishEligible === true ? "pending-publication" : "withheld-control";
   if (source.peopleVerifiedAt && source.personLinksVerificationBasis) {
     target.peopleVerifiedAt = source.peopleVerifiedAt;
     target.peopleVerificationBasis = source.personLinksVerificationBasis;
@@ -241,7 +241,7 @@ function registerCompatibilityTarget({ queue, target, acquiredAt, sha256, mediaT
     length: contents.length,
     viewerPublishState: route.status === "published"
       ? "published"
-      : publishEligible ? "pending-upload" : "withheld-control",
+      : publishEligible ? "pending-publication" : "withheld-control",
     ...(source.peopleVerifiedAt ? { peopleVerifiedAt: source.peopleVerifiedAt } : {}),
     ...(source.personLinksVerificationBasis
       ? { peopleVerificationBasis: source.personLinksVerificationBasis } : {})

@@ -13,7 +13,6 @@ import {
 import { writeJsonAtomic } from "./atomic-json.mjs";
 import { researchPaths } from "./research-store.mjs";
 import { parseResearchScope } from "./research-scope.mjs";
-import { vercelScopeArgs } from "./tree-config.mjs";
 
 const researchScope = parseResearchScope(process.argv.slice(2));
 
@@ -21,7 +20,6 @@ const mode = process.argv.includes("--resume") ? "resume"
   : process.argv.includes("--prepare") ? "prepare"
     : "audit";
 const mutating = mode !== "audit";
-const skipRemoteAudit = process.argv.includes("--skip-remote-audit");
 const discoverFamilySearch = process.argv.includes("--discover-familysearch");
 const maxSearches = integerAfter("--max-searches", 25);
 const startedAt = new Date().toISOString();
@@ -55,8 +53,6 @@ if (mutating) {
   skip("seed-ledger", "audit mode is read-only; use records:session:prepare to synchronize canonical inputs and the generated ledger");
 }
 run("efs-archive-preflight", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tools/check-efs-archive-windows.ps1"]);
-run("vercel-identity", "npx", ["--yes", "vercel@55.0.0", "whoami"]);
-run("vercel-blob-binding", "npx", ["--yes", "vercel@55.0.0", "env", "ls", "production", ...vercelScopeArgs()]);
 
 if (mode === "resume") {
   importEveryProvider("initial");
@@ -73,7 +69,7 @@ if (mode === "resume") {
     run("prepublish-source-atoms-check", "npm", ["run", "records:atoms:check"]),
     run("prepublish-record-people-check", "npm", ["run", "records:check:people"])
   ].every(Boolean);
-  const { verified, unverified } = pendingUploadCounts();
+  const { verified, unverified } = pendingPublicationCounts();
   for (const [kind, count] of Object.entries(unverified)) {
     if (count) skip(`publish-${kind}-unverified`, `${count} source master(s) require exact visual person reconciliation before publication`);
   }
@@ -83,36 +79,22 @@ if (mode === "resume") {
       continue;
     }
     if (!count) {
-      skip(`publish-${kind}`, "no visually verified approved source masters pending upload");
+      skip(`publish-${kind}`, "no visually verified approved source masters pending publication");
       continue;
     }
-    run(`publish-${kind}`, "npx", [
-      "--yes", "vercel@55.0.0", "env", "run", "-e", "production", ...vercelScopeArgs(), "--",
-      "npx", "--yes", "node@24", `tools/publish-${kind}-records.mjs`
-    ]);
+    run(`publish-${kind}`, "node", [`tools/publish-${kind}-records.mjs`]);
     run(`reimport-${kind}-after-publish`, "node", [`tools/import-${kind}-records.mjs`]);
   }
-  run("publish-viewer-derivatives", "npx", [
-    "--yes", "vercel@55.0.0", "env", "run", "-e", "production", ...vercelScopeArgs(), "--",
-    "npx", "--yes", "node@24", "tools/publish-viewer-derivatives.mjs"
-  ]);
 }
 
 run("reconcile-archive-check", "node", ["tools/reconcile-record-archive.mjs", "--check"]);
 run("records-manifest-check", "node", ["tools/check-records-manifest.mjs"]);
-run("viewer-blob-inventory-check", "node", ["tools/check-viewer-blob-inventory.mjs"]);
 run("source-atoms-check", "npm", ["run", "records:atoms:check"]);
 run("subscription-queue-check", "npm", ["run", "records:check:subscriptions"]);
 run("record-people-check", "npm", ["run", "records:check:people"]);
 if (mutating) run("refresh-ledger", "node", ["tools/seed-acquisition-session.mjs"]);
 else skip("refresh-ledger", "audit mode does not rewrite the generated ledger");
 run("acquisition-ledger-check", "node", ["tools/check-acquisition-session.mjs"]);
-if (!skipRemoteAudit) {
-  run("private-blob-audit", "npx", [
-    "--yes", "vercel@55.0.0", "env", "run", "-e", "production", ...vercelScopeArgs(), "--",
-    "npx", "--yes", "node@24", "tools/audit-record-blobs.mjs"
-  ]);
-}
 
 let session;
 if (mutating) {
@@ -369,7 +351,7 @@ function formatDuration(milliseconds) {
   return `${(milliseconds / 1_000).toFixed(2)}s`;
 }
 
-function pendingUploadCounts() {
+function pendingPublicationCounts() {
   const specs = {
     public: "evidence/record-recovery-queue.json",
     familysearch: "evidence/familysearch-recovery-queue.json",
@@ -382,7 +364,7 @@ function pendingUploadCounts() {
   for (const [kind, file] of Object.entries(specs)) {
     const queue = readJson(file);
     const pending = (queue.targets || []).filter((target) => target.status === "acquired"
-      && target.viewer && target.viewerPublishState === "pending-upload");
+      && target.viewer && target.viewerPublishState === "pending-publication");
     verified[kind] = pending.filter((target) => {
       const atom = atomsById.get(target.atomId || target.id);
       return target.peopleVerifiedAt && target.peopleVerificationBasis

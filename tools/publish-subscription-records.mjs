@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 
+// Publishes subscription source masters awaiting private viewer publication:
+// it checks each archive original against the queue and marks the record
+// approved, so the next static site build includes it.
+
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { put } from "@vercel/blob";
 import { writeJsonAtomic } from "./atomic-json.mjs";
 import { explicitSubscriptionProjectionRoute } from "./subscription-registration-route.mjs";
-import { blobPathFor, manifestViewerFor, queueFieldsFromManifest } from "./public-record-publication.mjs";
+import { manifestViewerFor, queueFieldsFromManifest } from "./public-record-publication.mjs";
 import { requestedPublishIds, selectRequested } from "./publish-selection.mjs";
 import { writeRegistryAtomic } from "./registry-write.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
@@ -32,7 +35,7 @@ const requestedIds = requestedPublishIds();
 const eligiblePending = (queue.targets || []).filter((target) => target.status === "acquired"
   && target.viewer
   && target.publishEligible === true
-  && target.viewerPublishState === "pending-upload");
+  && target.viewerPublishState === "pending-publication");
 const { selected: pending, skipped } = selectRequested(eligiblePending, requestedIds);
 if (skipped.length) console.log(`left for their owners (not requested): ${skipped.join(", ")}`);
 
@@ -59,17 +62,11 @@ for (const target of pending) {
   const sha256 = createHash("sha256").update(contents).digest("hex");
   if (sha256 !== target.sha256) throw new Error(`hash mismatch for ${target.id}`);
   if (contents.length !== target.length) throw new Error(`byte-length mismatch for ${target.id}`);
-
-  await put(blobPathFor(target.id, target.mediaType), contents, {
-    access: "private",
-    allowOverwrite: true,
-    contentType: target.mediaType
-  });
   const publishedAt = new Date().toISOString().slice(0, 10);
   const record = manifestRecords.get(target.id);
   const canonicalPath = path.join(root, "evidence", "acquisition", "targets", `${target.id}.json`);
   const canonical = fs.existsSync(canonicalPath) ? JSON.parse(fs.readFileSync(canonicalPath, "utf8")) : null;
-  const viewer = manifestViewerFor({ canonical, item: target, record }, publishedAt);
+  const viewer = manifestViewerFor({ canonical, item: target }, publishedAt);
   Object.assign(target, queueFieldsFromManifest(record), { viewerPublishState: "published", viewerPublishedAt: publishedAt, viewer });
   writeRegistryAtomic(queuePath, queueBase, queue);
   record.viewer = viewer;
@@ -81,7 +78,7 @@ for (const target of pending) {
     if (route) route.status = "published";
     writeJsonAtomic(canonicalPath, canonical);
   }
-  console.log(`uploaded ${target.id} (${contents.length} bytes)`);
+  console.log(`published ${target.id} (${contents.length} bytes)`);
 }
 
 if (!pending.length) console.log("no pending subscription source masters to publish");

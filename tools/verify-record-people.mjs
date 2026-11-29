@@ -97,7 +97,7 @@ target.reference = atom.reference || target.reference;
 record.source = atom.source || atom.provider || record.source;
 record.reference = atom.reference || record.reference;
 // The provider queue is a generated custody view and can lag canonical
-// approval while a newly reviewed master is awaiting its first Blob upload.
+// approval while a newly reviewed master is awaiting its first publication.
 // Carry the canonical presentation and publication intent forward in this
 // same verification transaction so the publication runner cannot downgrade
 // the record back to a control on its next synchronization pass.
@@ -109,7 +109,7 @@ if (atom.viewerPolicy === "approved-private"
     && canonicalTarget?.desiredArtifact?.publishEligible === true) {
   target.publishEligible = true;
   if (target.status === "acquired" && target.viewerPublishState === "withheld-control") {
-    target.viewerPublishState = "pending-upload";
+    target.viewerPublishState = "pending-publication";
   }
 }
 

@@ -57,12 +57,10 @@ test("a re-import keeps an approved viewer's reviewed presentation and approval 
     approvedAt: "2026-08-01",
     titleMode: "people",
     description: "Reviewed description.",
-    blobPath: "records/old/original.jpg",
   };
   const record = project({ existing: { id: baseTarget.id, viewer: reviewed } });
   assert.equal(record.viewer.description, "Reviewed description.");
   assert.equal(record.viewer.approvedAt, "2026-08-01");
-  assert.equal(record.viewer.blobPath, `records/${baseTarget.id}/original.jpg`);
 });
 
 test("a newly published record takes the queue viewer", () => {
@@ -72,7 +70,6 @@ test("a newly published record takes the queue viewer", () => {
     approvedAt: "2026-07-14",
     titleMode: "people",
     description: "Stale queue description.",
-    blobPath: `records/${baseTarget.id}/original.jpg`,
   });
 });
 

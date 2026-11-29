@@ -6,7 +6,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { defaultQueueWaitMs, joinDeployQueue } from "./deploy-queue.mjs";
-import { getDeploymentStatus } from "./deploy-status.mjs";
 import { isRegistryPath, registryOverrides, scratchDirectory } from "./registry-rows.mjs";
 import { primaryCheckout } from "./tree-config.mjs";
 
@@ -24,8 +23,7 @@ const fixedGeneratedPaths = new Set([
   "data/tree-layouts.js",
   "evidence/acquisition-session-queue.json",
   "evidence/source-atoms.json",
-  "evidence/viewer-sources.json",
-  "viewer-deploy-fingerprint.json"
+  "evidence/viewer-sources.json"
 ]);
 
 // Planning documents that no generator, validator, viewer build or life-story
@@ -34,35 +32,21 @@ const fixedGeneratedPaths = new Set([
 // tolerate another session's unstaged work in the shared checkout.
 export const docsOnlyPrefixes = ["evidence/research/briefs/"];
 
-// Deployment runs in GitHub Actions after the push. Waiting for it used to be
-// the default, which kept a research session idle for several minutes per
-// commit and regularly outlived the caller's shell timeout. Waiting is now
-// opt-in (--wait, or an explicit --timeout-seconds); check coverage later with
-// `npm run deploy:status -- --sha <sha>`.
-export const defaultWaitSeconds = 900;
 export const maxPathAttempts = 8;
 
 export function parseArguments(args) {
   const message = valueAfter(args, "--message");
-  const explicitTimeout = valueAfter(args, "--timeout-seconds");
   const docsOnly = args.includes("--docs-only");
   const isolated = args.includes("--isolated");
   const paths = pathsAfter(args);
   const contents = contentOverridesAfter(args);
   const records = recordsAfter(args);
-  const timeoutSeconds = Number(explicitTimeout ?? (args.includes("--wait") ? defaultWaitSeconds : 0));
-  if (!message?.trim()) throw new Error('Usage: npm run deploy:main -- --message "Commit message" [--paths <file-or-folder> ...] [--records <record-id> ...] [--wait | --timeout-seconds <n>] [--docs-only | --isolated]');
+  if (!message?.trim()) throw new Error('Usage: npm run deploy:main -- --message "Commit message" [--paths <file-or-folder> ...] [--records <record-id> ...] [--docs-only | --isolated]');
   if (isolated && (paths.length || contents.length || records.length)) throw new Error("--paths already isolates the commit; drop --isolated.");
   if (docsOnly && records.length) throw new Error("--records is for registry rows; --docs-only commits only planning documents.");
   if (docsOnly && contents.length) throw new Error("--content is for canonical files; --docs-only commits only planning documents.");
-  if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) {
-    throw new Error("--timeout-seconds must be a non-negative number.");
-  }
-  if (docsOnly && timeoutSeconds > 0) {
-    throw new Error("--docs-only commits publish no viewer artifact, so --wait/--timeout-seconds do not apply.");
-  }
   if (docsOnly && isolated) throw new Error("--docs-only and --isolated are different paths; pass one.");
-  return { message: message.trim(), timeoutMs: timeoutSeconds * 1000, docsOnly, isolated, paths, contents, records };
+  return { message: message.trim(), docsOnly, isolated, paths, contents, records };
 }
 
 // --content <repo-path>=<file> commits that repository path with the content of another file
@@ -89,8 +73,8 @@ export function contentOverridesAfter(args) {
 }
 
 // --records takes every following argument up to the next flag: record or target ids whose rows
-// in the shared registry files (records manifest, subscription and recovery queues, Blob
-// inventory, extraction campaign, kinship baseline) are committed as HEAD plus exactly those
+// in the shared registry files (records manifest, subscription and recovery queues,
+// extraction campaign, kinship baseline) are committed as HEAD plus exactly those
 // rows, so a concurrent session's uncommitted rows in the same files never enter the commit.
 export function recordsAfter(args) {
   const ids = [];
@@ -252,33 +236,11 @@ export function assertPrimaryMainCheckout(checkoutRoot, branch, primary = primar
   }
 }
 
-export async function waitForDeployment(sha, {
-  timeoutMs = 900_000,
-  intervalMs = 10_000,
-  getStatus = (target) => getDeploymentStatus(target, { cwd: root }),
-  sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay))
-} = {}) {
-  const deadline = Date.now() + timeoutMs;
-  let latest;
-  do {
-    latest = await getStatus(sha);
-    reportDeployment(latest);
-    if (latest.coverage === "covered") return latest;
-    if (latest.coverage === "failed") {
-      throw new Error(`Production deployment failed${latest.run?.url ? `: ${latest.run.url}` : "."}`);
-    }
-    if (Date.now() >= deadline) break;
-    await sleep(Math.min(intervalMs, Math.max(0, deadline - Date.now())));
-  } while (Date.now() <= deadline);
-  throw new Error(`Timed out waiting for production coverage of ${sha}. Run npm run deploy:status -- --sha ${sha}.`);
-}
-
 async function main() {
-  const { message, timeoutMs, docsOnly, isolated, paths, contents, records } = parseArguments(process.argv.slice(2));
+  const { message, docsOnly, isolated, paths, contents, records } = parseArguments(process.argv.slice(2));
   const branches = JSON.parse(fs.readFileSync(path.join(root, "evidence", "research", "branches.json"), "utf8"));
   const generatedPaths = generatedPathsFor(branches);
 
-  requireOutput("gh", ["auth", "status"]);
   const checkoutRoot = requireOutput("git", ["rev-parse", "--show-toplevel"]).trim();
   const branch = requireOutput("git", ["branch", "--show-current"]).trim();
   assertPrimaryMainCheckout(checkoutRoot, branch);
@@ -287,7 +249,7 @@ async function main() {
   // one reads the HEAD it leaves and validates once instead of being thrown away by its commit.
   const queue = await enterDeployQueue(message);
   try {
-    await deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, contents, records, generatedPaths }, queue);
+    await deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths });
   } finally {
     await queue.release();
   }
@@ -324,8 +286,8 @@ async function enterDeployQueue(message) {
 }
 
 // The deploy itself, run while this process holds the queue. The queue is released as soon as
-// the push has landed: waiting on the hosting run needs no turn.
-async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, contents, records, generatedPaths }, queue) {
+// the push has landed.
+async function deployInTurn({ message, docsOnly, isolated, paths, contents, records, generatedPaths }) {
   // Another session moves the shared local main a moment before its push lands; wait (bounded)
   // for an in-flight push instead of refusing to start.
   let head = "";
@@ -345,10 +307,9 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
     // Other sessions commit every few minutes; a build-and-validate pass takes several. When one
     // lands mid-run the pass is repeated on the new HEAD; with five sessions active three tries
     // were often all overtaken, so the limit is generous (each retry needs no human).
-    let sha;
     for (let attempt = 1; ; attempt += 1) {
       try {
-        sha = commitFromPaths(message, paths, { docsOnly, generatedPaths, contents, records });
+        commitFromPaths(message, paths, { docsOnly, generatedPaths, contents, records });
         break;
       } catch (error) {
         if (!error.concurrent || attempt >= maxPathAttempts) throw error;
@@ -364,8 +325,6 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
         if (!matched) throw new Error("Local main no longer matches origin/main; reconcile before retrying.");
       }
     }
-    await queue.release();
-    if (timeoutMs) await waitForDeployment(sha, { timeoutMs });
     return;
   }
 
@@ -380,14 +339,11 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
   }
   if (!initial.staged.length) throw new Error("Stage the intended source changes before running deploy:main.");
   if (isolated || initial.unstaged.length) {
-    const sha = commitIsolated(message, generatedPaths);
-    await queue.release();
-    if (timeoutMs) await waitForDeployment(sha, { timeoutMs });
+    commitIsolated(message, generatedPaths);
     return;
   }
 
   run("npm", ["run", "build"]);
-  run("npm", ["run", "site:stage"]);
 
   const generated = partitionStatus(status(), generatedPaths);
   if (generated.unexpected.length) {
@@ -397,7 +353,6 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
   if (generatedFiles.length) run("git", ["add", "--", ...generatedFiles]);
 
   run("npm", ["run", "site:check"]);
-  run("npm", ["run", "sync:win"]);
   assertReadyToCommit(generatedPaths);
   run("git", ["diff", "--cached", "--check"]);
   run("git", ["commit", "-m", message]);
@@ -410,14 +365,7 @@ async function deployInTurn({ message, timeoutMs, docsOnly, isolated, paths, con
   }
 
   run("git", ["push", "origin", "main"]);
-  await queue.release();
-  if (!timeoutMs) {
-    console.log(`Pushed ${sha}. Complete publication using the active deployment mode documented in VIEWER.md.`);
-    return;
-  }
-  console.log(`Pushed ${sha}; waiting for protected production deployment coverage.`);
-  await waitForDeployment(sha, { timeoutMs });
-  console.log(`Deployment complete for ${sha}.`);
+  console.log(`Pushed ${sha}.`);
 }
 
 // --paths: the commit is HEAD plus exactly the named working-tree paths, assembled in a
@@ -476,12 +424,11 @@ function commitFromPaths(message, entries, { docsOnly, generatedPaths, contents:
     if (!docsOnly) {
       runPrivate(privateEnv, ["checkout-index", "-a", "-f", `--prefix=${exportDir}/`]);
       fs.symlinkSync(path.join(root, "node_modules"), path.join(exportDir, "node_modules"), "dir");
-      const exportEnv = { ...process.env, VALIDATION_STAMPS: "off", DEPLOY_MAIN_HEAD_SHA: before.head };
+      const exportEnv = { ...process.env, VALIDATION_STAMPS: "off" };
       delete exportEnv.GIT_DIR;
       delete exportEnv.GIT_WORK_TREE;
       delete exportEnv.GIT_INDEX_FILE;
       runIn(exportDir, "npm", ["run", "build"], exportEnv);
-      runIn(exportDir, "npm", ["run", "site:stage"], exportEnv);
       const exportTree = treeOfDirectory(exportDir, exportIndex, privateIndex);
       const changes = parseDiffTreeNameStatus(requireBuffer("git", ["diff-tree", "-r", "-z", "--name-status", stagedTree, exportTree]));
       const classified = classifyGeneratedChanges(changes, generatedPaths);
@@ -511,10 +458,8 @@ function commitFromPaths(message, entries, { docsOnly, generatedPaths, contents:
     const refresh = generated.map((change) => change.file).filter((file) => !overridden.has(file) && (!dirtyBefore.has(file) || files.includes(file)));
     if (refresh.length) run("git", ["checkout", "HEAD", "--", ...refresh]);
 
-    if (!docsOnly) syncDesktopFromExport(exportDir);
     run("git", ["push", "--no-verify", "origin", "main"]);
-    console.log(`Pushed ${sha} (paths mode: ${files.length} named file(s); tree ${committedTree.slice(0, 12)} ${docsOnly ? "committed as planning documents without regeneration" : "built and validated in a temporary export"}; the shared index and other sessions' files were not read). Complete publication using the active deployment mode documented in VIEWER.md.`);
-    return sha;
+    console.log(`Pushed ${sha} (paths mode: ${files.length} named file(s); tree ${committedTree.slice(0, 12)} ${docsOnly ? "committed as planning documents without regeneration" : "built and validated in a temporary export"}; the shared index and other sessions' files were not read).`);
   } finally {
     if (rowScratch) fs.rmSync(rowScratch, { recursive: true, force: true });
     fs.rmSync(exportDir, { recursive: true, force: true });
@@ -563,14 +508,13 @@ function commitIsolated(message, generatedPaths) {
     fs.symlinkSync(path.join(root, "node_modules"), path.join(exportDir, "node_modules"), "dir");
     // No GIT_* variable reaches the export: the test suite initialises its own temporary
     // repositories, and an inherited GIT_DIR once pointed a fixture's "git init" and "git commit"
-    // at the real repository. Tools that only need HEAD read DEPLOY_MAIN_HEAD_SHA instead.
-    const exportEnv = { ...process.env, VALIDATION_STAMPS: "off", DEPLOY_MAIN_HEAD_SHA: before.head };
+    // at the real repository.
+    const exportEnv = { ...process.env, VALIDATION_STAMPS: "off" };
     delete exportEnv.GIT_DIR;
     delete exportEnv.GIT_WORK_TREE;
     delete exportEnv.GIT_INDEX_FILE;
 
     runIn(exportDir, "npm", ["run", "build"], exportEnv);
-    runIn(exportDir, "npm", ["run", "site:stage"], exportEnv);
 
     const exportTree = treeOfDirectory(exportDir, exportIndex);
     const changes = parseDiffTreeNameStatus(requireBuffer("git", ["diff-tree", "-r", "-z", "--name-status", stagedTree, exportTree]));
@@ -605,10 +549,8 @@ function commitIsolated(message, generatedPaths) {
     const refresh = generated.map((change) => change.file).filter((file) => !foreignFiles.has(file));
     if (refresh.length) run("git", ["checkout", "HEAD", "--", ...refresh]);
 
-    syncDesktopFromExport(exportDir);
     run("git", ["push", "--no-verify", "origin", "main"]);
-    console.log(`Pushed ${sha} (isolated: built and validated the exact committed tree ${exportTree.slice(0, 12)} in a temporary export; ${foreign.length} unrelated working-tree entr${foreign.length === 1 ? "y was" : "ies were"} left untouched). Complete publication using the active deployment mode documented in VIEWER.md.`);
-    return sha;
+    console.log(`Pushed ${sha} (isolated: built and validated the exact committed tree ${exportTree.slice(0, 12)} in a temporary export; ${foreign.length} unrelated working-tree entr${foreign.length === 1 ? "y was" : "ies were"} left untouched).`);
   } finally {
     fs.rmSync(exportDir, { recursive: true, force: true });
     fs.rmSync(exportIndex, { force: true });
@@ -676,36 +618,9 @@ function treeOfDirectory(directory, indexFile, seedIndex = path.join(root, ".git
   return tree.stdout.trim();
 }
 
-export function removeSymlink(link) {
-  let stat;
-  try {
-    stat = fs.lstatSync(link);
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  if (!stat.isSymbolicLink()) throw new Error(`Expected a symlink: ${link}`);
-  fs.unlinkSync(link);
-}
-
-// The Desktop mirror is a convenience copy; mirror the validated export, not
-// the shared working tree, and never fail the commit over it.
-function syncDesktopFromExport(exportDir) {
-  // The node_modules symlink is a build convenience; the mirror lists untracked files through
-  // git, which does not treat a symlink as the ignored directory, so drop it first.
-  removeSymlink(path.join(exportDir, "node_modules"));
-  const env = { ...process.env, GIT_DIR: path.join(root, ".git"), GIT_WORK_TREE: exportDir };
-  const result = spawnSync("node", [path.join(exportDir, "tools", "sync-desktop.mjs")], { cwd: exportDir, env, stdio: "inherit" });
-  if (result.status !== 0) {
-    console.log("isolated: Desktop mirror sync did not complete; the next full deploy:main (or npm run sync:win on a clean tree) will catch it up.");
-  }
-}
-
-// Planning documents only: no generator reads them, so nothing is rebuilt,
-// validated or synced, and the pre-push handoff gate (which would validate the
-// whole working tree, including other sessions' half-written work) is skipped
-// deliberately. The commit is re-checked after the fact so that only
-// allowlisted markdown can ever leave through this path.
+// No generator reads planning documents. Skip the build and pre-push gate
+// rather than validating other sessions' unfinished work. Recheck the commit
+// before pushing so only allowlisted markdown leaves through this path.
 function commitDocsOnly(message) {
   const staged = assertDocsOnlyStaged(status());
   console.log(`docs-only: committing ${staged.length} planning document(s); other sessions' unstaged work is left in place.`);
@@ -715,7 +630,7 @@ function commitDocsOnly(message) {
   const committed = requireOutput("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean);
   assertCommitIsDocsOnly(committed);
   run("git", ["push", "--no-verify", "origin", "main"]);
-  console.log(`Pushed ${sha} (docs-only: build, site:stage, site:check, sync:win and the pre-push gate were skipped because every committed path is a planning document; the Desktop mirror receives these files at the next full deploy:main).`);
+  console.log(`Pushed ${sha} (docs-only: skipped the build, site:check and pre-push gate because every committed path is a planning document).`);
 }
 
 function assertReadyToCommit(generatedPaths) {
@@ -744,8 +659,7 @@ function runIn(cwd, command, args, env) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status} in the isolated export.`);
 }
 
-// spawnSync's default 1 MiB stdout cap is below the repository's file list
-// (see tools/sync-desktop.mjs); listings and status output must never hit it.
+// Large trees can exceed spawnSync's default 1 MiB stdout cap for Git listings.
 const gitOutputMaxBuffer = 256 * 1024 * 1024;
 
 function requireOutput(command, args) {
@@ -760,11 +674,6 @@ function requireBuffer(command, args) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}.`);
   return result.stdout;
-}
-
-function reportDeployment(result) {
-  const run = result.run ? ` Run ${result.run.id}: ${result.run.status}/${result.run.conclusion || "pending"}${result.run.url ? ` ${result.run.url}` : ""}` : "";
-  console.log(`Deployment ${result.coverage}: ${result.detail}${run}`);
 }
 
 function formatEntries(entries) {

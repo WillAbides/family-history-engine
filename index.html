@@ -2223,24 +2223,9 @@
 
   <script>
     (async function initFamilyTreeViewer() {
-    let familyData = globalThis.familyData;
-    let familyTreeLayouts = globalThis.familyTreeLayouts;
-    let familyRecords = globalThis.familyRecords || { records: [] };
-    if (globalThis.hostedFamilyDataEndpoint) {
-      const response = await fetch(globalThis.hostedFamilyDataEndpoint, {
-        credentials: "same-origin",
-        headers: { Accept: "application/json" }
-      });
-      if (response.status === 401) {
-        window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        return;
-      }
-      if (!response.ok) throw new Error(`Family data request failed (${response.status})`);
-      const hosted = await response.json();
-      familyData = hosted.familyData;
-      familyTreeLayouts = hosted.familyTreeLayouts;
-      familyRecords = hosted.familyRecords || { records: [] };
-    }
+    const familyData = globalThis.familyData;
+    const familyTreeLayouts = globalThis.familyTreeLayouts;
+    const familyRecords = globalThis.familyRecords || { records: [] };
     const treeLineage = globalThis.familyTreeLineage;
     const treeRecency = globalThis.familyTreeRecency;
     if (!familyData || !familyTreeLayouts || !treeLineage || !treeRecency) throw new Error("Family tree data is unavailable");

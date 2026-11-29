@@ -3,7 +3,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { del } from "@vercel/blob";
 import { writeJsonAtomic } from "./atomic-json.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
 
@@ -25,7 +24,6 @@ const queueConfig = {
 if (!queueConfig[queueName]) throw new Error("--queue must be subscription, familysearch, or public");
 const queuePath = queueConfig[queueName].path;
 const manifestPath = new URL("../evidence/records-manifest.json", import.meta.url);
-const viewerInventoryPath = new URL("../evidence/viewer-blob-inventory.json", import.meta.url);
 const archiveRoot = process.env.FAMILY_RECORD_ARCHIVE
   || recordArchiveRoot();
 const targetId = valueAfter("--target");
@@ -42,9 +40,6 @@ if (requestedStatus && (!new Set(["familysearch", "public"]).has(queueName)
 
 const queue = JSON.parse(fs.readFileSync(queuePath, "utf8"));
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-const viewerInventory = fs.existsSync(viewerInventoryPath)
-  ? JSON.parse(fs.readFileSync(viewerInventoryPath, "utf8"))
-  : { schemaVersion: 1, records: [] };
 const base = queue.targets.find((target) => target.id === targetId);
 if (!base) throw new Error(`unknown ${queueName} target: ${targetId}`);
 const rejected = queue.targets.filter((target) => target.id === targetId || target.derivedFrom === targetId);
@@ -62,19 +57,6 @@ for (const target of rejected) {
 }
 
 for (const target of rejected) {
-  if (target.viewerPublishState === "published") {
-    const inventoryRecord = viewerInventory.records?.find((record) => record.id === target.id);
-    const paths = [...new Set([
-      blobPath(target),
-      inventoryRecord?.original?.blobPath,
-      inventoryRecord?.thumbnail?.blobPath,
-      inventoryRecord?.preview?.blobPath,
-    ].filter(Boolean))];
-    await del(paths);
-    console.log(`removed ${paths.length} misidentified Blob object(s) for ${target.id}`);
-  }
-}
-for (const target of rejected) {
   if (target.archiveFile) fs.unlinkSync(path.join(archiveRoot, path.basename(target.archiveFile)));
 }
 
@@ -84,7 +66,7 @@ base.attempts ||= [];
 base.attempts.push({
   attemptedAt: new Date().toISOString(),
   outcome: "rejected-misassigned-image",
-  note: suppliedNote || "The acquired image did not contain the indexed target household; verified misassigned bytes and all live Blob variants were removed.",
+  note: suppliedNote || "The acquired image did not contain the indexed target household; verified misassigned bytes were removed.",
 });
 base.lastAttemptAt = base.attempts.at(-1).attemptedAt;
 base.lastAttemptResult = "rejected-misassigned-image";
@@ -102,24 +84,11 @@ for (const field of clearedArtifactFields) delete base[field];
 
 const rejectedIds = new Set(rejected.map((target) => target.id));
 manifest.records = manifest.records.filter((record) => !rejectedIds.has(record.id));
-viewerInventory.records = (viewerInventory.records || []).filter((record) => !rejectedIds.has(record.id));
 writeJsonAtomic(queuePath, queue);
 writeJsonAtomic(manifestPath, manifest);
-writeJsonAtomic(viewerInventoryPath, viewerInventory);
 console.log(`restored ${targetId} to pending after rejecting ${rejected.length} misidentified artifact(s)`);
 
 function valueAfter(flag) {
   const index = process.argv.indexOf(flag);
   return index === -1 ? undefined : process.argv[index + 1];
-}
-
-function blobPath(target) {
-  return `records/${target.id}/original${extensionFor(target.mediaType)}`;
-}
-
-function extensionFor(mediaType) {
-  if (mediaType === "application/pdf") return ".pdf";
-  if (mediaType === "image/png") return ".png";
-  if (mediaType === "image/webp") return ".webp";
-  return ".jpg";
 }

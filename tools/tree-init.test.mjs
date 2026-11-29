@@ -9,14 +9,12 @@ test("a new tree's config is valid and switches nothing on", () => {
   assert.equal(config.tree.id, "smith-family");
   assert.deepEqual(config.scopes.additional, []);
   assert.equal(config.viewer.requireFlags, false);
-  assert.equal(config.paths.desktopMirror, null);
 });
 
 test("the empty store names the roots and starts every registry empty", () => {
   const store = emptyStore({ title: "Smith Family", rootPersonIds: ["ann-smith"] });
   assert.deepEqual(store["evidence/research/tree-presentation.json"].visualTree.directLineRoots, ["ann-smith"]);
   assert.deepEqual(store["evidence/records-manifest.json"].records, []);
-  assert.deepEqual(store["evidence/viewer-blob-inventory.json"].records, []);
   assert.deepEqual(store["evidence/extraction/campaigns/source-reread.json"].records, []);
   assert.ok(Object.keys(store).some((file) => file === "evidence/proof/people/.gitkeep"));
 });

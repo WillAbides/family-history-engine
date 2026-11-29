@@ -3,7 +3,7 @@
 //
 //   node tools/tree-init.mjs --dir ../smith-family --id smith-family --title "Smith Family" [--gedcom smith.ged] [--link-node-modules]
 //
-// Copies the engine's committed files (at --ref, default HEAD) (tools/, lib/, app/, assets/, the viewer
+// Copies the engine's committed files (at --ref, default HEAD) (tools/, lib/, assets/, the viewer
 // shell and package files; never evidence/, tree/, data/ or this tree's
 // runbooks), writes a tree.config.json, an empty consents.json (every
 // outward-facing helper off), the generic AGENTS.md / GOAL.md / DECISIONS.md
@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { STORE_SCHEMA_VERSION, TREE_CONFIG_SCHEMA_VERSION, VIEWER_BRANDING_FILE, engineRoot, viewerBrandingSource } from "./tree-config.mjs";
+import { STORE_SCHEMA_VERSION, TREE_CONFIG_SCHEMA_VERSION, engineRoot } from "./tree-config.mjs";
 import { countriesInGedcom, planImport, writeImport } from "./gedcom-import.mjs";
 import { baseCountryFlags, countryCodes } from "./place-labels.mjs";
 import { EMPTY_LEGACY_SHA256, TREE_RECENCY_POLICY_ID } from "./tree-recency-policy.mjs";
@@ -22,7 +22,7 @@ import { buildExtractionCampaign } from "./extraction-store.mjs";
 
 // Engine paths copied into a new tree. Everything else in this repository is
 // this tree's own data or history.
-export const ENGINE_COPY_PATHS = ["tools", "lib", "app", "assets", "index.html", "middleware.js", "next.config.mjs", "package.json", "package-lock.json", "vercel.json", "favicon.svg", ".gitignore", "TREE-SETUP.md", "templates"];
+export const ENGINE_COPY_PATHS = ["tools", "lib", "assets", "index.html", "package.json", "package-lock.json", "favicon.svg", ".gitignore", "TREE-SETUP.md", "templates"];
 // Tree-specific material inside those paths that must not travel.
 export const ENGINE_COPY_EXCLUDES = [/^tools\/migrations\//];
 
@@ -54,11 +54,9 @@ export function treeConfigFor({ id, title, rootPersonIds = [], primaryCheckout =
     store: { schemaVersion: STORE_SCHEMA_VERSION },
     tree: { id, title, rootPersonIds, homePersonIds: [] },
     scopes: { default: "main", additional: [], dormant: [] },
-    paths: { primaryCheckout, desktopMirror: null, recordArchive: null },
+    paths: { primaryCheckout, recordArchive: null },
     viewer: { title: `${title} Tree`, shortTitle: title, subtitle: `${title} history`, requireFlags: false },
-    vercel: { scope: null },
-    consentsFile: "consents.json",
-    engineBoundary: { terms: [], baselineFile: "tree/engine-boundary-baseline.json" }
+    consentsFile: "consents.json"
   };
 }
 
@@ -93,7 +91,6 @@ export function emptyStore({ title, rootPersonIds }) {
     "evidence/research/review-baseline.json": { schemaVersion: 1, createdAt: new Date().toISOString().slice(0, 10), policy: "Frozen allowlist for mechanically migrated review debt; a new tree starts with none.", sourcePersonLinkIds: [], assertionEvidenceKeys: [] },
     "evidence/records-manifest.json": { schemaVersion: 1, records: [] },
     "evidence/proof/person-id-aliases.json": { schemaVersion: 1, aliases: [] },
-    "evidence/viewer-blob-inventory.json": { schemaVersion: 1, records: [] },
     "evidence/viewer-annotations.json": { schemaVersion: 1, records: {} },
     "evidence/notable-people.json": { schemaVersion: 1, people: [], declined: [] },
     "evidence/source-name-backfill.json": { schemaVersion: 1, createdAt: new Date().toISOString().slice(0, 10), purpose: "Source atoms whose names were backfilled by a migration; a new tree has none.", atomIds: [] },
@@ -155,7 +152,6 @@ export function initTree({ dir, id, title, gedcom = null, linkNodeModules = fals
   const enginePackage = JSON.parse(committedFile(root, ref, "package.json").toString("utf8"));
   const engine = { version: enginePackage.version || null, source: enginePackage.repository?.url || null };
   write(target, "tree.config.json", { ...treeConfigFor({ id, title, rootPersonIds, primaryCheckout: target }), engine, places: { countries: countries.map((name) => ({ name, flag: countryCodes[name] || null })) } });
-  write(target, VIEWER_BRANDING_FILE, viewerBrandingSource({ title, issuer: id }));
   write(target, "consents.json", { schemaVersion: 1, note: "Outward-facing helpers this tree's owner has switched on. All are off in a new tree; see TREE-SETUP.md.", capabilities: {} });
   for (const [relative, value] of Object.entries(emptyStore({ title, rootPersonIds }))) write(target, relative, value);
   write(target, "evidence/research/tree-recency-baseline.json", {

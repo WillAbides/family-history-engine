@@ -4,7 +4,6 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
-import { getDeploymentStatus } from "./deploy-status.mjs";
 import { selectExecutableResearchAction } from "./research-actions.mjs";
 import { loadResearchStore } from "./research-store.mjs";
 import { researchAttemptsForQuestion } from "./research-question-state.mjs";
@@ -19,30 +18,20 @@ const PROJECT_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname
 function valueAfter(args, flag) { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : undefined; }
 
 async function jsonCommand(script, args = []) {
-  // These parallel, read-only projections share the desktop's CPU/I/O quota.
-  // Gaming Mode can exceed 45 seconds without a stalled process; retain a
-  // bounded three-minute timeout while allowing the reservation to work.
   // The buffer is a backstop: the requested-question path asks research-status
   // for that one question's row, so output no longer grows with the store.
   const { stdout } = await execFileAsync(process.execPath, [path.join(PROJECT_ROOT, "tools", script), ...args], { cwd: PROJECT_ROOT, maxBuffer: 64 * 1024 * 1024, timeout: 180_000 });
   return JSON.parse(stdout);
 }
 
-// The Codex rollout analysis reads every recent rollout (or the current one,
-// which can be hundreds of megabytes) and took ~16 s of every status call, so
-// it is opt-in with --performance; `npm run research:performance` remains the
-// dedicated diagnostic.
-export async function buildResearchSessionStatus({ questionId, scope = "main", includePerformance = false } = {}) {
-  const headSha = await currentHeadSha();
-  const [research, needsUser, performance, deployment] = await Promise.all([
+export async function buildResearchSessionStatus({ questionId, scope = "main" } = {}) {
+  const [research, needsUser] = await Promise.all([
     jsonCommand("research-status.mjs", questionId
       ? ["--scope", scope, "--question", questionId, "--json"]
       : ["--scope", scope, "--next", "--json"]),
     jsonCommand("research-status.mjs", questionId
       ? ["--scope", scope, "--needs-user", "--all", "--json"]
-      : ["--scope", scope, "--needs-user", "--json"]),
-    includePerformance ? jsonCommand("analyze-codex-performance.mjs", ["--json"]) : null,
-    getDeploymentStatus(headSha, { cwd: PROJECT_ROOT }),
+      : ["--scope", scope, "--needs-user", "--json"])
   ]);
   const selection = resolveSessionSelection(research, { questionId });
   const selectedId = selection.kind === "question" ? selection.id : null;
@@ -119,9 +108,7 @@ export async function buildResearchSessionStatus({ questionId, scope = "main", i
       // unexecuted payment is on screen at every session start.
       payments: needsUser.payments || null
     },
-    inbox: readInboxStatus(scope),
-    performance: performance ? { sessionId: performance.sessionId, turnCount: performance.turnCount, context: performance.context, warnings: performance.warnings } : null,
-    deployment,
+    inbox: readInboxStatus(scope)
   };
 }
 
@@ -221,11 +208,6 @@ function printStatus(result) {
     for (const line of result.unblock.payments.attentionLines || []) console.log(`  ${line}`);
     if (result.unblock.payments.summary?.openCount) console.log("  Full ledger: npm run payments:status; run due payments with npm run payments:run -- --execute while the user is at the computer.");
   }
-  if (result.performance) {
-    console.log(`Performance: ${result.performance.turnCount} turn(s); ${result.performance.warnings.length} warning(s).`);
-    for (const item of result.performance.warnings) console.log(`  ${item.severity.toUpperCase()} ${item.code}: ${item.message}`);
-  } else console.log("Performance: no matching current rollout.");
-  console.log(`Deployment: ${result.deployment.coverage} — ${result.deployment.detail}`);
 }
 
 export function resolveSessionSelection(research, { questionId } = {}) {
@@ -251,8 +233,7 @@ async function main() {
   const scope = parseResearchScope(args);
   const result = await buildResearchSessionStatus({
     questionId: valueAfter(args, "--question"),
-    scope,
-    includePerformance: args.includes("--performance")
+    scope
   });
   if (args.includes("--json")) console.log(JSON.stringify(result, null, 2));
   else printStatus(result);
@@ -260,15 +241,4 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
-}
-
-// deploy:main validates the staged tree in a temporary export that has no .git of its own; it
-// passes the exported HEAD in the environment so this status still records which commit it read.
-async function currentHeadSha() {
-  try {
-    return (await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: PROJECT_ROOT })).stdout.trim();
-  } catch (error) {
-    if (process.env.DEPLOY_MAIN_HEAD_SHA) return process.env.DEPLOY_MAIN_HEAD_SHA;
-    throw error;
-  }
 }

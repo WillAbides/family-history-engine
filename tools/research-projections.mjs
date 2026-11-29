@@ -703,8 +703,7 @@ function artifactFor(record) {
     sha256: record.sha256,
     length: record.length,
     mediaType: record.mediaType,
-    viewerPublishState: record.viewer?.approved ? "published" : undefined,
-    blobPath: record.viewer?.blobPath
+    viewerPublishState: record.viewer?.approved ? "published" : undefined
   });
 }
 

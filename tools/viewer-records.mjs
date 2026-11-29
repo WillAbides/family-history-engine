@@ -9,12 +9,10 @@ export function projectViewerRecords(
   manifest,
   sourceRegistry,
   projectedFamilyData,
-  blobInventory = { records: [] },
   sourceInventory = { atoms: [], citationCoverage: [] }
 ) {
   const visualIds = new Set(projectedFamilyData.people.map((person) => person.id));
   const atomMap = new Map((sourceInventory.atoms || []).map((atom) => [atom.id, atom]));
-  const deliveryById = new Map((blobInventory.records || []).map((record) => [record.id, record]));
   const approved = (manifest.records || []).filter((record) => record.viewer?.approved === true
     && record.rights === "family-viewer-approved"
     && record.privacy !== "restricted"
@@ -26,10 +24,6 @@ export function projectViewerRecords(
     const structured = Boolean(Array.isArray(atom?.personLinks) && record.viewer.titleMode);
     const principalNameIds = new Set((record.viewer.titlePrincipals || []).map(principal => principal.unlinkedNameId).filter(Boolean));
     const principalNames = safeUnlinkedNames(atom).filter(name => principalNameIds.has(name.id));
-    const delivery = deliveryById.get(record.id);
-    if (delivery && delivery.sourceSha256 !== record.sha256) {
-      throw new Error(`viewer Blob inventory is stale for ${record.id}`);
-    }
     return {
       id: record.id,
       kind: "document",
@@ -50,31 +44,7 @@ export function projectViewerRecords(
           }
         : { nameReviewPending: true }),
       ...(record.viewer.description ? { description: record.viewer.description } : {}),
-      fileUrl: `/api/records/${encodeURIComponent(record.id)}`,
-      ...(safeSourceUrl(record.catalogueUrl) ? { sourceUrl: record.catalogueUrl } : {}),
-      ...(delivery?.thumbnail
-        ? { thumbnailUrl: `/api/records/${encodeURIComponent(record.id)}?variant=thumbnail&v=${thumbnailVersion(delivery.thumbnail)}` }
-        : {}),
-      ...(delivery?.preview
-        ? { previewUrl: `/api/records/${encodeURIComponent(record.id)}?variant=preview` }
-        : {})
-    };
-  });
-  const privateRecords = approved.map((record) => {
-    const delivery = deliveryById.get(record.id);
-    return {
-      id: record.id,
-      mediaType: record.mediaType,
-      blobPath: record.viewer.blobPath,
-      ...(record.archivePath ? { archiveFile: record.archivePath.split("/").at(-1) } : {}),
-      ...(delivery ? {
-        variants: Object.fromEntries(["thumbnail", "preview"]
-          .filter((variant) => delivery[variant])
-          .map((variant) => [variant, {
-            blobPath: delivery[variant].blobPath,
-            mediaType: delivery[variant].mediaType
-          }]))
-      } : {})
+      ...(safeSourceUrl(record.catalogueUrl) ? { sourceUrl: record.catalogueUrl } : {})
     };
   });
   const citations = projectViewerSources(sourceRegistry, projectedFamilyData, {
@@ -83,12 +53,7 @@ export function projectViewerRecords(
   });
   const duplicate = citations.find((citation) => records.some((record) => record.id === citation.id));
   if (duplicate) throw new Error(`duplicate viewer record id: ${duplicate.id}`);
-  return { familyRecords: { records: [...records, ...citations] }, privateRecords };
-}
-
-function thumbnailVersion(thumbnail) {
-  const value = thumbnail.sha256 || thumbnail.etag || thumbnail.profile || "1";
-  return encodeURIComponent(String(value).replace(/^"|"$/g, "").slice(0, 16));
+  return { familyRecords: { records: [...records, ...citations] } };
 }
 
 export function projectViewerSources(

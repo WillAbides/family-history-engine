@@ -27,7 +27,7 @@ if (!baseTarget && !canonicalTarget) throw new Error(`unknown FamilySearch targe
 // The queue is a generated compatibility projection. Once a canonical target
 // exists, it must remain authoritative even when the projection already has a
 // row for the same id; otherwise a re-registration can preserve stale people
-// or turn a withheld control into a pending upload.
+// or turn a withheld control into a pending publication.
 const target = canonicalTarget || baseTarget;
 const archiveFile = requestedArchiveFile || baseTarget?.archiveFile || canonicalTarget?.archiveFile;
 if (!archiveFile || path.basename(archiveFile) !== archiveFile) throw new Error(`unsafe or missing archive filename for ${targetId}`);
@@ -58,7 +58,7 @@ if (canonicalTarget) {
     currentTarget.sha256 = sha256;
     currentTarget.length = contents.length;
     currentTarget.viewerPublishState = currentTarget.viewer
-      ? currentTarget.viewerPublishState === "published" ? "published" : "pending-upload"
+      ? currentTarget.viewerPublishState === "published" ? "published" : "pending-publication"
       : "withheld-control";
     currentTarget.lastAttemptAt = new Date().toISOString();
     currentTarget.lastAttemptResult = "acquired";
@@ -154,7 +154,7 @@ function registerCompatibilityTarget({ queue, target, acquiredAt, sha256, mediaT
     acquiredAt: compatibilityAcquiredAt,
     sha256,
     length: contents.length,
-    viewerPublishState: publishEligible ? (published ? "published" : "pending-upload") : "withheld-control",
+    viewerPublishState: publishEligible ? (published ? "published" : "pending-publication") : "withheld-control",
     ...(source.personLinksVerifiedAt ? { peopleVerifiedAt: source.personLinksVerifiedAt } : {}),
     ...(source.personLinksVerificationBasis
       ? { peopleVerificationBasis: source.personLinksVerificationBasis } : {})
