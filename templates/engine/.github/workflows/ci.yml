@@ -39,3 +39,4 @@ jobs:
           npm run data:check
           npm run tree:check:full
           npm run site:stage
+          node tools/build-static-site.mjs --out "$RUNNER_TEMP/static-site"

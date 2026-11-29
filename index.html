@@ -3579,8 +3579,9 @@
       const region = activeReading?.regions[Number(document.querySelector("#tree-record-region").value) || 0];
       const frame = document.querySelector("#tree-record-viewer-document");
       if (!frame.hidden && frame.dataset.originalUrl && region?.page) {
-        const url = new URL(frame.dataset.originalUrl, document.baseURI);
-        if (showRecordHighlight) {
+        // The static site ships each region's outlined copy as its own file.
+        const url = new URL(showRecordHighlight && region.annotatedUrl ? region.annotatedUrl : frame.dataset.originalUrl, document.baseURI);
+        if (showRecordHighlight && !region.annotatedUrl) {
           url.searchParams.set("annotated", "1");
           url.searchParams.set("region", region.id);
         }

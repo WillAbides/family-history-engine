@@ -54,6 +54,14 @@ npm run site:dev:local
 
 The viewer requires the passphrase. Only records approved for the family viewer are available, and local delivery serves originals rather than thumbnails or previews. Protect access to the development server and archive. Production continues to use private Blob storage.
 
+## Static site
+
+`npm run site:static` builds the viewer as plain files in `static-site/`. Add `-- --out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
+
+The static site has no sign-in of its own. It holds living people's details and the approved records themselves, so publish it only behind a web server that limits access to the people who may see the tree.
+
+The build runs the same `site:check` gate and publishes the same allowlisted data as the protected viewer. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
+
 ## Upgrading the engine
 
 ```sh

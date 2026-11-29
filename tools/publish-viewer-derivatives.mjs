@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { get, list, put } from "@vercel/blob";
-import sharp from "sharp";
 import {
   approvedViewerRecords,
   derivativeProfiles,
@@ -16,6 +13,7 @@ import {
 } from "./viewer-blob-inventory.mjs";
 import { requestedPublishIds, selectApproved } from "./publish-selection.mjs";
 import { recordArchiveRoot } from "./tree-config.mjs";
+import { renderDerivative, renderPdfFirstPage } from "./viewer-derivatives.mjs";
 
 const archiveRoot = process.env.FAMILY_RECORD_ARCHIVE
   || recordArchiveRoot();
@@ -89,11 +87,7 @@ async function publishRecord(record, current) {
 async function ensureDerivative(record, source, variant, current) {
   const profile = derivativeProfiles[variant];
   const blobPath = `records/${record.id}/${profile.pathname}`;
-  const rendered = await sharp(source)
-    .rotate()
-    .resize({ width: profile.width, height: profile.height, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: profile.quality, effort: 6, smartSubsample: true })
-    .toBuffer({ resolveWithObject: true });
+  const rendered = await renderDerivative(source, variant);
   const descriptor = {
     profile: profile.id,
     blobPath,
@@ -122,21 +116,6 @@ async function ensureDerivative(record, source, variant, current) {
   const verified = await verifyUploadedObject(blobPath, descriptor);
   console.log(`published ${record.id} ${variant} (${descriptor.length} bytes)`);
   return { ...descriptor, etag: verified.etag || uploaded.etag };
-}
-
-// Renders page 1 with poppler's pdftoppm into a private temporary folder,
-// large enough for the thumbnail profile, and removes the pixels at once.
-function renderPdfFirstPage(sourcePath, recordId) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "viewer-pdf-thumb-"));
-  try {
-    const target = path.join(folder, "page");
-    execFileSync("pdftoppm", ["-f", "1", "-l", "1", "-scale-to", String(derivativeProfiles.thumbnail.width), "-png", "-singlefile", sourcePath, target], { stdio: ["ignore", "ignore", "pipe"] });
-    return fs.readFileSync(`${target}.png`);
-  } catch (error) {
-    throw new Error(`${recordId}: could not render the PDF's first page (${String(error.stderr || error.message).trim()})`);
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
-  }
 }
 
 async function verifyUploadedObject(blobPath, expected) {
