@@ -11,6 +11,8 @@ Thumbs.db
 .viewer-server/
 .model-evals/
 public/tree/
+# Static site builds (npm run site:static) hold the private tree and records.
+static-site/
 
 # Playwright MCP session diagnostics are temporary browser-tool artifacts.
 .playwright-mcp/
