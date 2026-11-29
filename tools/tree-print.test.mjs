@@ -13,7 +13,7 @@ const report = {
   title: "Ancestor <script> to Descendant", date: "14 October 2026",
   rows: [{ personId: "a", coParentIds: ["b"], relationship: "A → C: Candidate parent link" }, { personId: "c", coParentIds: [] }],
   people: [person("a", "Ancestor <script>"), person("b", "Co-parent"), person("c", "Descendant")],
-  sources: [{ id: "record", title: "Parish register", reference: "Page 12", kind: "Citation", sourceUrl: "https://example.org/record?a=1&b=2", fileUrl: "PRIVATE-ORIGINAL", blobPath: "PRIVATE-STORAGE" }]
+  sources: [{ id: "record", title: "Parish register", reference: "Page 12", kind: "Citation", sourceUrl: "https://example.org/record?a=1&b=2", fileUrl: "PRIVATE-ORIGINAL" }]
 };
 
 test("report preserves uncertain dates, co-parents, relationship evidence and deduplicated source references", () => {
