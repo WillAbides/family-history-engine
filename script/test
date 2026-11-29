@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+suite="${1:-all}"
+if [ "$#" -gt 1 ]; then
+  echo "usage: script/test [all|engine|research|site]" >&2
+  exit 2
+fi
+
+case "$suite" in
+  all)
+    "$0" engine
+    "$0" research
+    exec "$0" site
+    ;;
+  engine)
+    exec node --test tools/tree-config.test.mjs tools/consents.test.mjs tools/gedcom.test.mjs tools/gedcom-export.test.mjs tools/gedcom-import.test.mjs tools/research-projections.test.mjs tools/tree-init.test.mjs tools/tree-upgrade.test.mjs tools/local-browser.test.mjs tools/secret-store.test.mjs
+    ;;
+  research)
+    exec node --test tools/unarchived-reads.test.mjs tools/research-depth.test.mjs tools/reopen-question.test.mjs tools/reopen-triggers.test.mjs tools/research-actions.test.mjs tools/research-orchestration-compact.test.mjs tools/external-request-state.test.mjs tools/acquisition-attempt-fingerprint.test.mjs tools/research-acquisition-routing.test.mjs tools/research-provider-capabilities.test.mjs tools/research-provider-results.test.mjs tools/needs-user.test.mjs tools/access-gates.test.mjs tools/saved-signin.test.mjs tools/tna-digital-download.test.mjs tools/research-question-state.test.mjs tools/research-queue.test.mjs tools/research-state-v2.test.mjs tools/research-access-preemption.test.mjs tools/quote-acceptance.test.mjs tools/scotlandspeople-credits-order.test.mjs tools/ancestry-membership-order.test.mjs tools/payment-ledger.test.mjs tools/gro-order-reconcile.test.mjs tools/wuppertal-serviceportal.test.mjs tools/inbox-tidy.test.mjs
+    ;;
+  site)
+    exec node --test tools/recorded-span.test.mjs tools/generation-estimate.test.mjs tools/source-person-links.test.mjs tools/viewer-readings.test.mjs tools/viewer-pdf-annotations.test.mjs tools/build-static-site.test.mjs tools/tree-print.test.mjs tools/tree-places.test.mjs
+    ;;
+  *)
+    echo "usage: script/test [all|engine|research|site]" >&2
+    exit 2
+    ;;
+esac

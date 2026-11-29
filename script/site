@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+npm run site:check
+exec node tools/build-static-site.mjs "$@"

@@ -20,6 +20,7 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
     "tools/kept.mjs": "same\n",
     "tools/changed.mjs": "old\n",
     "tools/retired.mjs": "gone soon\n",
+    "script/old": "retired\n",
     "tree.config.json": { schemaVersion: 1 },
     "evidence/proof/people/ann.json": { personId: "ann" }
   });
@@ -27,16 +28,21 @@ test("an upgrade replaces engine files and keeps the tree's own", () => {
     "package.json": { name: "family-history-engine", version: "0.2.0", scripts: { build: "new" } },
     "tools/kept.mjs": "same\n",
     "tools/changed.mjs": "new\n",
-    "tools/added.mjs": "added\n"
+    "tools/added.mjs": "added\n",
+    "script/build": "#!/bin/sh\n"
   });
+  fs.chmodSync(path.join(engineDir, "script/build"), 0o755);
   const plan = planUpgrade({ treeRoot, engineDir });
-  assert.deepEqual(plan, { added: ["tools/added.mjs"], changed: ["package.json", "tools/changed.mjs"], removed: ["tools/retired.mjs"] });
+  assert.deepEqual(plan, { added: ["script/build", "tools/added.mjs"], changed: ["package.json", "tools/changed.mjs"], removed: ["script/old", "tools/retired.mjs"] });
   const { engineVersion } = applyUpgrade({ treeRoot, engineDir, plan });
   assert.equal(engineVersion, "0.2.0");
   const pkg = JSON.parse(fs.readFileSync(path.join(treeRoot, "package.json"), "utf8"));
   assert.deepEqual([pkg.name, pkg.version, pkg.scripts.build], ["smith-family", "0.2.0", "new"]);
   assert.equal(fs.readFileSync(path.join(treeRoot, "tools/changed.mjs"), "utf8"), "new\n");
   assert.ok(fs.existsSync(path.join(treeRoot, "tools/added.mjs")));
+  assert.equal(fs.readFileSync(path.join(treeRoot, "script/build"), "utf8"), "#!/bin/sh\n");
+  assert.ok(fs.statSync(path.join(treeRoot, "script/build")).mode & 0o111);
+  assert.ok(!fs.existsSync(path.join(treeRoot, "script/old")));
   assert.ok(!fs.existsSync(path.join(treeRoot, "tools/retired.mjs")));
   assert.ok(fs.existsSync(path.join(treeRoot, "evidence/proof/people/ann.json")), "tree data is never touched");
   assert.deepEqual(planUpgrade({ treeRoot, engineDir }), { added: [], changed: [], removed: [] }, "a second upgrade is a no-op");

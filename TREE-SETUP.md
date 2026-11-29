@@ -2,13 +2,15 @@
 
 This repository holds two things: the **engine** (`tools/`, `lib/`, `assets/`, the viewer shell `index.html`) and one family's **tree** (`evidence/`, `tree/`, `tree.config.json`, `consents.json` and the runbooks). The engine reads everything specific to a tree or a machine from that tree's files, so another family can run the same engine on their own tree.
 
+Common setup, build, check, test, site, and upgrade commands are exposed through `script/`. New trees receive these scripts from the engine, and engine upgrades keep them in sync.
+
 ## Start a new tree
 
 ```sh
-node tools/tree-init.mjs --dir ../smith-family --id smith-family --title "Smith Family" [--gedcom smith.ged]
+script/tree-init --dir ../smith-family --id smith-family --title "Smith Family" [--gedcom smith.ged]
 cd ../smith-family
-npm install
-npm run build
+script/bootstrap
+script/build
 ```
 
 `tree-init` copies the engine as committed at `HEAD` (never another session's unfinished work) into the new directory, makes a first local commit, and writes:
@@ -44,7 +46,7 @@ The store, build, validators, GEDCOM tools, life stories and viewer run anywhere
 
 ## Static site
 
-`npm run site:static` builds the viewer as plain files in `static-site/`. Add `-- --out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
+`script/site` builds the viewer as plain files in `static-site/`. Add `--out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
 
 The build checks the tree's gazetteer entries. A place without coordinates stays off the map but does not block publication. Run `npm run places:gazetteer -- --missing` to see which places still need coordinates.
 
@@ -55,8 +57,8 @@ The build runs the `site:check` gate and publishes only allowlisted data. Approv
 ## Upgrading the engine
 
 ```sh
-npm run tree:upgrade -- --ref v0.2.0 --dry-run    # what would change
-npm run tree:upgrade -- --ref v0.2.0              # replace the engine files, migrate, rebuild, check
+script/upgrade --ref v0.2.0 --dry-run    # what would change
+script/upgrade --ref v0.2.0              # replace the engine files, migrate, rebuild, check
 ```
 
 The upgrade fetches the release from `engine.source` in `tree.config.json` (or `--from <git URL or folder>`), replaces only the engine's files, keeps the tree's data, config, `tree/` folder, branding and package name, runs any store migrations, rebuilds and runs `check-new-tree`. It refuses if engine files have uncommitted changes. Nothing is committed: review it with `git diff` and commit. Releases and their changes are listed in `CHANGELOG.md`.

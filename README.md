@@ -22,11 +22,11 @@ Each person's page keeps facts and their evidence status apart. Everything impor
 
 ```sh
 git clone https://github.com/zpalmtree/family-history-engine.git
-cd family-history-engine && npm ci
-node tools/tree-init.mjs --dir ../sample-family --id sample-family --title "Sample Family" --gedcom tools/fixtures/fixture-tree.ged
-cd ../sample-family && npm ci && npm run build
-node tools/check-new-tree.mjs        # ten checks, all should pass
-node tools/build-static-site.mjs
+cd family-history-engine && script/bootstrap
+script/tree-init --dir ../sample-family --id sample-family --title "Sample Family" --gedcom tools/fixtures/fixture-tree.ged
+cd ../sample-family && script/bootstrap && script/build
+script/check-new-tree        # ten checks, all should pass
+script/site
 npx --yes serve --listen tcp://127.0.0.1:3000 static-site
 ```
 
@@ -35,14 +35,16 @@ Swap the fixture for your own GEDCOM to see your family. `npm run research:sessi
 ## Start a tree
 
 ```sh
-node tools/tree-init.mjs --dir ../my-family --id my-family --title "My Family" --gedcom my-family.ged
+script/tree-init --dir ../my-family --id my-family --title "My Family" --gedcom my-family.ged
 cd ../my-family
-npm install
-npm run build
-node tools/check-new-tree.mjs
+script/bootstrap
+script/build
+script/check-new-tree
 ```
 
 A GEDCOM import comes in as research leads: every imported fact is a candidate, and each imported parent link opens a research question. See [TREE-SETUP.md](TREE-SETUP.md) for the configuration (`tree.config.json`), the consents file (`consents.json`) and exporting back to GEDCOM.
+
+Use `script/` as the stable interface for common setup, build, test, check, and upgrade tasks. These scripts currently call the existing Node tools, while npm script names remain available as compatibility aliases.
 
 ## Requirements
 
