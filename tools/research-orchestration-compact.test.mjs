@@ -1,50 +1,13 @@
 import fs from "node:fs";
-import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderCurrentStateBlock } from "./build-research-current-state.mjs";
-import { buildResearchProjections } from "./research-projections.mjs";
-import { loadResearchStore, projectRoot, readJson } from "./research-store.mjs";
+import { createResearchTree } from "./fixtures/research-tree.mjs";
 import { buildCompactNextResult, buildSignInReminders } from "./research-status-compact.mjs";
 import { buildSessionQueueSummary, resolveSessionSelection } from "./research-session-status.mjs";
-import { isQuestionOperationallyOpen } from "./research-question-state.mjs";
 
-const store = loadResearchStore();
-const manifest = readJson(path.join(projectRoot, "evidence", "records-manifest.json"));
-const acquisitionTargets = buildResearchProjections(store, { manifest }).acquisitionSession.targets;
-
-// Each research-status run loads and projects the whole store (about 1.5 s).
-// These read-only runs used to execute one after another and made this file
-// the critical path of research:test, so the independent ones start together
-// here and each distinct argument list runs once.
-const execFileAsync = promisify(execFile);
-const statusRuns = new Map();
-function runStatus(args) {
-  const key = JSON.stringify(args);
-  if (!statusRuns.has(key)) {
-    const run = execFileAsync(process.execPath, ["tools/research-status.mjs", ...args], {
-      cwd: projectRoot,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024
-    }).then(({ stdout }) => stdout);
-    run.catch(() => {}); // a failure is reported by the test that awaits it
-    statusRuns.set(key, run);
-  }
-  return statusRuns.get(key);
-}
+const { runStatus, questions, questionId } = createResearchTree();
 const staleCheckpoint = "0".repeat(64);
-const narrowedQuestionId = store.questions.find((question) => !question.researchScope).id;
-for (const args of [
-  ["--next", "--json"],
-  ["--json"],
-  ["--json", "--question", narrowedQuestionId],
-  ["--needs-user", "--json"],
-  ["--needs-user"],
-  ["--needs-user", "--all", "--json"],
-  ["--needs-user", "--checkpoint", staleCheckpoint, "--json"]
-]) runStatus(args);
 
 test("compact next status contains one exact work item within a fixed size budget", async () => {
   const output = await runStatus(["--next", "--json"]);
@@ -53,71 +16,20 @@ test("compact next status contains one exact work item within a fixed size budge
   assert.ok(!Object.hasOwn(status, "questions"));
   assert.ok(!Object.hasOwn(status, "actionableAcquisitions"));
   assert.equal(status.scope, "main");
-  const establishedAssertionIds = new Set([
-    ...store.people, ...store.unions, ...(store.kinships || [])
-  ].flatMap((bundle) => bundle.assertions || [])
-    .filter((assertion) => assertion.assessment === "established")
-    .map((assertion) => assertion.id));
-  assert.equal(status.counts.questions.open, store.questions.filter((question) =>
-    !question.researchScope && isQuestionOperationallyOpen(question, { establishedAssertionIds })).length);
-  assert.ok(status.counts.unblock.needsUser >= 0);
-  assert.ok(status.counts.unblock.waitingExternal >= 0);
-  // The master re-read campaign can be complete (it was on 11 Nov 2026), so
-  // the live store may have no pending source review.
-  assert.ok(Number.isInteger(status.counts.reviews.sourcePending) && status.counts.reviews.sourcePending >= 0);
+  assert.equal(status.counts.questions.open, questions.length);
+  assert.deepEqual(status.counts.unblock, { needsUser: 2, waitingExternal: 1 });
+  assert.equal(status.counts.reviews.sourcePending, 0);
   assert.equal(typeof status.counts.reviews.sourceByState, "object");
 
-  if (status.nextKind === "question") {
-    const question = store.questions.find((item) => item.id === status.next.id);
-    assert.ok(question, status.next.id);
-    const expectedAction = question.actions.find((action) => action.status === "ready") || status.next.action;
-    assert.equal(status.next.kind, "question");
-    assert.equal(status.next.action?.id || null, expectedAction?.id || null);
-    assert.ok(status.next.action || status.next.acquisition);
-    assert.ok(status.next.latestAttempts.length <= 3);
-    if (status.next.action) {
-      if (!status.next.action.derived) {
-        assert.ok(status.next.latestAttempts.every((attempt) => attempt.actionId === status.next.action.id));
-      }
-    }
-    const fullNeedsUser = JSON.parse(await runStatus(["--needs-user", "--all", "--json"]));
-    const relatedIds = new Set(fullNeedsUser.items
-      .filter((item) => item.questionIds.includes(question.id)).map((item) => item.id));
-    assert.ok(status.next.blockers.every((blocker) => relatedIds.has(blocker.id) && blocker.resumeToken));
-  } else if (status.nextKind === "source-review") {
-    assert.equal(status.next.kind, "source-review");
-    assert.equal(status.next.executable, true);
-    assert.ok(status.next.records.length > 0 && status.next.records.length <= 20);
-    assert.ok(status.next.records.every((record) => record.researchScope === "main" && record.state));
-    assert.equal(status.scheduler.selection.itemId, status.next.id);
-    assert.equal(status.scheduler.selection.kind, "source-review");
-  } else if (status.nextKind === "acquisition") {
-    assert.equal(status.next.kind, "acquisition");
-    assert.equal(status.next.state, "actionable");
-    assert.ok(status.next.latestAttempts.length <= 3);
-  } else if (status.nextKind === "origin-gap") {
-    assert.equal(status.next.kind, "origin-gap");
-    assert.equal(status.next.executable, true);
-    assert.ok(status.next.personId);
-    assert.ok(status.next.generation > 0);
-    assert.deepEqual(status.next.latestAttempts, []);
-    assert.deepEqual(status.next.blockers, []);
-  } else if (["closure-review", "reopen-trigger"].includes(status.nextKind)) {
-    assert.equal(status.next.kind, status.nextKind);
-    assert.equal(status.next.executable, true);
-    assert.ok(status.next.questionId);
-    assert.equal(status.next.action.derived, true);
-    assert.ok(status.next.latestAttempts.length <= 3);
-  } else if (status.nextKind === "route-discovery") {
-    assert.equal(status.next.kind, "route-discovery");
-    assert.equal(status.next.executable, true);
-    assert.ok(status.next.targetId);
-    assert.equal(status.next.action.derived, true);
-  } else {
-    assert.equal(status.next, null);
-    assert.ok(status.noSelection?.reasonCode);
-    assert.ok(status.blockers.length <= 5);
-  }
+  assert.equal(status.nextKind, "question");
+  assert.equal(status.next.kind, "question");
+  assert.equal(status.next.id, questionId);
+  assert.equal(status.next.action.id, "find-parent-bearing-original");
+  assert.deepEqual(status.next.latestAttempts, []);
+  const fullNeedsUser = JSON.parse(await runStatus(["--needs-user", "--all", "--json"]));
+  const related = fullNeedsUser.items.filter((item) => item.questionIds.includes(questionId));
+  assert.deepEqual(status.next.blockers.map(({ id, resumeToken }) => [id, resumeToken]),
+    related.map(({ id, resumeToken }) => [id, resumeToken]));
 });
 
 test("compact selection preserves standalone acquisition route attempts", () => {
@@ -163,11 +75,8 @@ test("default needs-user output groups exact tokens and retains full detail behi
   const fullOutput = await runStatus(["--needs-user", "--all", "--json"]);
   const compact = JSON.parse(compactOutput);
   const full = JSON.parse(fullOutput);
-  // A new tree may have nothing waiting on its owner yet.
-  if (!full.items.length) {
-    assert.equal(compact.needsUserCount + compact.waitingExternalCount, 0);
-    return;
-  }
+  assert.equal(compact.needsUserCount, 2);
+  assert.equal(compact.waitingExternalCount, 1);
   assert.ok(Buffer.byteLength(compactOutput) <= 30 * 1024, `compact needs-user JSON is ${Buffer.byteLength(compactOutput)} bytes`);
   assert.ok(Buffer.byteLength(humanOutput) <= 16 * 1024, `compact needs-user text is ${Buffer.byteLength(humanOutput)} bytes`);
   assert.ok(Buffer.byteLength(compactOutput) < Buffer.byteLength(fullOutput));
@@ -195,7 +104,6 @@ test("default needs-user output groups exact tokens and retains full detail behi
 
 test("needs-user checkpoints suppress unchanged repetition without claiming a delta", async () => {
   const initial = JSON.parse(await runStatus(["--needs-user", "--json"]));
-  if (!initial.needsUserCount && !initial.waitingExternalCount) return; // nothing to suppress in a new tree
   const unchangedOutput = await runStatus(["--needs-user", "--checkpoint", initial.checkpoint, "--json"]);
   const unchanged = JSON.parse(unchangedOutput);
   assert.equal(unchanged.checkpoint, initial.checkpoint);
@@ -214,63 +122,38 @@ test("needs-user checkpoints suppress unchanged repetition without claiming a de
 });
 
 test("generated branch blocks keep operational detail and summarize history within budget", () => {
-  const targetsByQuestion = new Map();
-  for (const target of acquisitionTargets) for (const questionId of target.questionIds || []) {
-    if (!targetsByQuestion.has(questionId)) targetsByQuestion.set(questionId, []);
-    targetsByQuestion.get(questionId).push(target);
-  }
-  let totalBytes = 0;
-  for (const branch of store.branches.branches) {
-    const questions = store.questions.filter((question) => question.branchId === branch.id);
-    const questionIds = new Set(questions.map((question) => question.id));
-    const branchTargets = acquisitionTargets.filter((target) =>
-      (target.questionIds || []).some((questionId) => questionIds.has(questionId)));
-    const block = renderCurrentStateBlock({ questions, targetsByQuestion, branchTargets });
-    const bytes = Buffer.byteLength(block);
-    totalBytes += bytes;
-    assert.ok(bytes <= 30 * 1024, `${branch.id} generated block is ${bytes} bytes`);
-    assert.match(block, /\[question store\]\(\.\.\/research\/questions\/\)/);
-    assert.match(block, /\[acquisition store\]\(\.\.\/acquisition\/targets\/\)/);
-    for (const question of questions.filter((item) => ["open", "blocked"].includes(item.status))) {
-      assert.match(block, new RegExp("Canonical ID: `" + escapeRegex(question.id) + "`"));
-    }
-    for (const question of questions.filter((item) => !["open", "blocked"].includes(item.status))) {
-      assert.doesNotMatch(block, new RegExp("Canonical ID: `" + escapeRegex(question.id) + "`"));
-    }
-    for (const target of branchTargets.filter((item) => item.reconciliation.state !== "satisfied")) {
-      assert.match(block, new RegExp(`acquisition/targets/${escapeRegex(target.id)}\\.json`));
-      if (target.reconciliation.routeId) {
-        assert.doesNotMatch(block, new RegExp(" via `" + escapeRegex(target.reconciliation.routeId) + "`"));
-      }
-    }
-    for (const target of branchTargets.filter((item) => item.reconciliation.state === "satisfied")) {
-      assert.doesNotMatch(block, new RegExp(`acquisition/targets/${escapeRegex(target.id)}\\.json`));
-    }
-  }
-  // Each run reads only the selected branch's block (GOAL.md, start step 5),
-  // so the per-branch cap above is the real context bound. A total across
-  // branches grows with every legitimately unresolved question and was raised
-  // from 56 to 60 KiB in August before ordinary route-state lines exceeded it
-  // again on 2026-10-07 (61,575 bytes; largest branch 24.7 KiB). Keep the total
-  // only as a runaway guard: no larger than every branch at its own cap.
-  assert.ok(totalBytes <= store.branches.branches.length * 30 * 1024,
-    `all generated current-state blocks total ${totalBytes} bytes`);
+  const closed = { ...questions[0], id: "rq-answered", conclusion: { state: "established" } };
+  const pending = { id: "birth-certificate", questionIds: [questionId],
+    reconciliation: { state: "blocked", status: "pending-external", routeId: "postal-request" } };
+  const satisfied = { id: "marriage-entry", questionIds: [closed.id],
+    reconciliation: { state: "satisfied", status: "published" } };
+  const block = renderCurrentStateBlock({
+    questions: [...questions, closed], branchTargets: [pending, satisfied],
+    targetsByQuestion: new Map([[questionId, [pending]], [closed.id, [satisfied]]])
+  });
+  assert.ok(Buffer.byteLength(block) <= 30 * 1024);
+  assert.match(block, /\*\*1 closed\*\*.*\[question store\]\(\.\.\/research\/questions\/\)/);
+  assert.match(block, /\*\*1 satisfied\*\*.*\[acquisition store\]\(\.\.\/acquisition\/targets\/\)/);
+  assert.ok(block.includes(`../research/questions/${questionId}.json`));
+  assert.ok(block.includes(`../acquisition/targets/${pending.id}.json`));
+  assert.doesNotMatch(block, /rq-answered|marriage-entry|postal-request/);
 });
 
 test("the full report narrows to one requested question without changing its counts or selection", async () => {
+  const otherId = questions.find((question) => question.id !== questionId).id;
   const full = JSON.parse(await runStatus(["--json"]));
-  const narrowed = JSON.parse(await runStatus(["--json", "--question", narrowedQuestionId]));
-  assert.deepEqual(narrowed.questions, full.questions.filter((question) => question.id === narrowedQuestionId));
+  const narrowed = JSON.parse(await runStatus(["--json", "--question", otherId]));
+  assert.deepEqual(narrowed.questions, full.questions.filter((question) => question.id === otherId));
   assert.equal(narrowed.questions.length, 1);
   const { questions: fullQuestions, scheduler: fullScheduler, ...fullRest } = full;
   const { questions: narrowedQuestions, scheduler: narrowedScheduler, ...narrowedRest } = narrowed;
   assert.deepEqual(narrowedRest, fullRest);
   assert.equal(narrowedScheduler?.selection?.itemId, fullScheduler?.selection?.itemId);
-  await assert.rejects(runStatus(["--next", "--json", "--question", narrowedQuestionId]), /only with the full --json report/);
+  await assert.rejects(runStatus(["--next", "--json", "--question", otherId]), /only with the full --json report/);
 });
 
 test("session status consumes compact selection without duplicating selected summary", () => {
-  const source = fs.readFileSync(path.join(projectRoot, "tools", "research-session-status.mjs"), "utf8");
+  const source = fs.readFileSync(new URL("./research-session-status.mjs", import.meta.url), "utf8");
   assert.match(source, /\["--scope", scope, "--next", "--json"\]/);
   assert.doesNotMatch(source, /queue:\s*\{[^}]*selectedSummary/s);
 });
@@ -317,10 +200,6 @@ test("full, compact, and session selection agree and runnable work always has a 
     nextCursor: full.scheduler.nextCursor
   });
 });
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 test("sign-in reminders group open provider sign-ins and ignore every other gate", () => {
   const item = (id, kind, venueId, resumeToken) => ({

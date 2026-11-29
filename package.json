@@ -171,7 +171,7 @@
     "places:basemap": "node tools/build-place-basemap.mjs",
     "site:test": "node --test tools/recorded-span.test.mjs tools/generation-estimate.test.mjs tools/source-person-links.test.mjs tools/viewer-readings.test.mjs tools/viewer-pdf-annotations.test.mjs tools/build-static-site.test.mjs tools/tree-print.test.mjs tools/tree-places.test.mjs",
     "site:check": "node tools/validation-stamp.mjs site:check -- npm run site:check:full",
-    "site:check:full": "npm run tree:check && npm run site:test",
+    "site:check:full": "npm run tree:check && npm run places:gazetteer -- --check && npm run site:test",
     "handoff:check": "npm run site:check && git diff --check && git diff --exit-code",
     "site:static": "npm run site:check && node tools/build-static-site.mjs",
     "records:recover:win": "powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File tools/recover-public-records-windows.ps1",

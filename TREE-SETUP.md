@@ -46,6 +46,8 @@ The store, build, validators, GEDCOM tools, life stories and viewer run anywhere
 
 `npm run site:static` builds the viewer as plain files in `static-site/`. Add `-- --out <folder>` to build somewhere else. Copy the folder to any web server. Every link is relative, so the site can live under any path, as long as it is opened with a trailing slash (`/family/`, not `/family`).
 
+The build checks the tree's gazetteer entries. A place without coordinates stays off the map but does not block publication. Run `npm run places:gazetteer -- --missing` to see which places still need coordinates.
+
 The static site has no sign-in of its own. It holds living people's details and the approved records themselves, so publish it only behind a web server that limits access to the people who may see the tree.
 
 The build runs the `site:check` gate and publishes only allowlisted data. Approved records are copied from the record archive (`FAMILY_RECORD_ARCHIVE`, then `paths.recordArchive`) and must match the records manifest. Their thumbnails, previews and readings are rendered beside them, and PDF records need poppler's `pdftoppm` for their first-page thumbnails. Each build replaces the output folder, and the tool refuses to write into a non-empty folder it did not build.
