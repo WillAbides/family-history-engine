@@ -2,5 +2,5 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-npm run site:check
+script/check site
 exec node tools/build-static-site.mjs "$@"

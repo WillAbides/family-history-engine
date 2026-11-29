@@ -2,4 +2,71 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-exec node tools/validation-stamp.mjs tree:check -- npm run tree:check:full
+
+usage() {
+  echo "usage: script/check [tree|tree-full|data|site|site-full|records-atoms|records-session]" >&2
+  exit 2
+}
+
+[ "$#" -le 1 ] || usage
+suite="${1:-tree}"
+case "$suite" in
+  tree|site)
+    exec node tools/validation-stamp.mjs "$suite:check" -- script/check "$suite-full"
+    ;;
+  tree-full)
+    script/check data
+    script/test tree
+    node tools/layout-visual-tree.mjs --check
+    exec node tools/check-visual-tree.mjs
+    ;;
+  site-full)
+    script/check tree
+    node tools/place-gazetteer.mjs --check
+    exec script/test site
+    ;;
+  data)
+    node tools/sync-research-inputs.mjs --check
+    node tools/backfill-required-assertions.mjs
+    node tools/mark-legacy-review-provenance.mjs
+    node tools/sync-external-request-projections.mjs --check
+    node tools/migrate-acquisition-attempt-fingerprints.mjs --check
+    node tools/biography-coverage.mjs --check
+    node tools/check-research-store.mjs
+    node tools/report-unrecorded-kinship.mjs --check
+    node tools/records-extract-snapshot.mjs --check
+    node tools/records-extract-check.mjs
+    node tools/life-stories.mjs --check
+    script/test life-stories
+    node tools/page-depth.mjs --check
+    script/test page-depth
+    node tools/exhibits.mjs --check
+    script/test exhibits
+    node tools/notable-people.mjs --check
+    script/test notable
+    script/test research
+    script/test gro
+    script/test orchestration
+    script/test engine
+    node tools/build-research-system.mjs --check
+    node tools/build-research-current-state.mjs --check
+    node tools/build-family-data.mjs --check
+    node tools/check-family-data.mjs
+    node tools/check-records-manifest.mjs
+    node tools/check-viewer-sources.mjs
+    script/check records-atoms
+    node tools/check-subscription-records.mjs
+    node tools/check-record-people-verification.mjs
+    node tools/promote-cited-records.mjs --check
+    exec script/check records-session
+    ;;
+  records-atoms)
+    node tools/build-research-system.mjs --check
+    exec node tools/check-source-atoms.mjs
+    ;;
+  records-session)
+    node tools/build-research-system.mjs --check
+    exec node tools/check-acquisition-session.mjs
+    ;;
+  *) usage ;;
+esac

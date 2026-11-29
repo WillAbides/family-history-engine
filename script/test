@@ -3,17 +3,24 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-suite="${1:-all}"
-if [ "$#" -gt 1 ]; then
-  echo "usage: script/test [all|engine|research|site]" >&2
+usage() {
+  echo "usage: script/test [all|engine|research|site|tree|life-stories|page-depth|exhibits|notable|gro|orchestration]" >&2
   exit 2
+}
+
+suite="${1:-all}"
+if [ "$#" -gt 0 ]; then
+  shift
 fi
+case "$suite" in
+  all|engine|research|site) [ "$#" -eq 0 ] || usage ;;
+esac
 
 case "$suite" in
   all)
-    "$0" engine
-    "$0" research
-    exec "$0" site
+    script/test engine
+    script/test research
+    exec script/test site
     ;;
   engine)
     exec node --test tools/tree-config.test.mjs tools/consents.test.mjs tools/gedcom.test.mjs tools/gedcom-export.test.mjs tools/gedcom-import.test.mjs tools/research-projections.test.mjs tools/tree-init.test.mjs tools/tree-upgrade.test.mjs tools/local-browser.test.mjs tools/secret-store.test.mjs
@@ -24,8 +31,54 @@ case "$suite" in
   site)
     exec node --test tools/recorded-span.test.mjs tools/generation-estimate.test.mjs tools/source-person-links.test.mjs tools/viewer-readings.test.mjs tools/viewer-pdf-annotations.test.mjs tools/build-static-site.test.mjs tools/tree-print.test.mjs tools/tree-places.test.mjs
     ;;
-  *)
-    echo "usage: script/test [all|engine|research|site]" >&2
-    exit 2
+  tree)
+    exec node --test \
+      tools/pedigree-layout.test.mjs \
+      tools/kinship-layout.test.mjs \
+      tools/tree-recency.test.mjs \
+      tools/tree-recency-policy.test.mjs "$@"
     ;;
+  life-stories|page-depth)
+    exec node --test "tools/$suite.test.mjs" "$@"
+    ;;
+  exhibits)
+    exec node --test \
+      tools/exhibit-store.test.mjs \
+      tools/signature-exhibits.test.mjs \
+      tools/exhibit-sources.test.mjs \
+      tools/world-paragraphs.test.mjs "$@"
+    ;;
+  notable)
+    exec node --test tools/notable-people.test.mjs "$@"
+    ;;
+  gro)
+    exec node --test \
+      tools/gro-index-search.test.mjs \
+      tools/gro-index-results.test.mjs \
+      tools/shared-chrome-task.test.mjs \
+      tools/gro-shared-window.test.mjs \
+      tools/authorized-email-inquiry.test.mjs \
+      tools/authorized-contact-form.test.mjs \
+      tools/waas-contact-guards.test.mjs \
+      tools/inquiry-response-status.test.mjs \
+      tools/inspect-inquiry-response.test.mjs \
+      tools/download-inquiry-attachments.test.mjs \
+      tools/inquiry-inbox-audit.test.mjs \
+      tools/archion-access.test.mjs "$@"
+    ;;
+  orchestration)
+    exec node --test \
+      tools/cited-record-viewer.test.mjs \
+      tools/atomic-json-lock.test.mjs \
+      tools/publish-selection.test.mjs \
+      tools/publish-gate.test.mjs \
+      tools/registry-rows.test.mjs \
+      tools/registry-write.test.mjs \
+      tools/familysearch-distribution.test.mjs \
+      tools/familysearch-catalog-annex.test.mjs \
+      tools/public-record-publication.test.mjs \
+      tools/subscription-record-projection.test.mjs \
+      tools/validation-stamp.test.mjs "$@"
+    ;;
+  *) usage ;;
 esac
